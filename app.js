@@ -24,6 +24,7 @@ const IC={
   zap:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   star:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
   award:'<circle cx="12" cy="9" r="6"/><path d="m8.5 14-1.5 7 5-3 5 3-1.5-7"/>',
+  scan:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8.5v7M12 8.5v7M16 8.5v7"/>',
   lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   x:'<path d="M6 6l12 12M18 6 6 18"/>',
@@ -89,18 +90,6 @@ const PROGRESSIONS=[
   ["Core",["Plank","Hollow Body Hold","Hanging Leg Raises","L-Sit","Dragon Flag"]],
   ["Handstand",["Pike Push-ups","Handstand an der Wand","Freier Handstand","Handstand-Liegestütze"]]
 ];
-// Name, kcal, Eiweiß, Kohlenhydrate, Fett je 100 g, übliche Portion in g
-const FOODS=[
-["Haferflocken",372,13.5,58.7,7,60],["Banane",89,1.1,22.8,0.3,120],["Apfel",52,0.3,14,0.2,150],["Hähnchenbrust (roh)",110,23,0,1.5,150],
-["Reis (gekocht)",130,2.7,28,0.3,200],["Reis (roh)",350,7,77,0.6,80],["Nudeln (roh)",360,12.5,72,1.5,100],["Nudeln (gekocht)",150,5.5,30,0.8,250],
-["Ei",143,12.6,0.7,9.5,60],["Magerquark",67,12,4,0.2,250],["Skyr",63,11,4,0.2,150],["Naturjoghurt 1,5 %",47,3.5,5,1.5,150],
-["Milch 1,5 %",47,3.4,4.9,1.5,250],["Milch 3,5 %",64,3.3,4.8,3.5,250],["Whey Protein",380,78,6,5,30],["Lachs",208,20,0,13,125],
-["Thunfisch (Wasser)",116,26,0,1,130],["Rinderhack",250,17,0,20,125],["Kartoffeln",77,2,17,0.1,250],["Süßkartoffel",86,1.6,20,0.1,250],
-["Vollkornbrot",220,8,41,1.5,50],["Toastbrot",265,8,49,3.5,25],["Gouda",356,25,2,27,30],["Erdnussbutter",588,25,20,50,20],
-["Olivenöl",884,0,0,100,10],["Mandeln",579,21,22,50,30],["Brokkoli",34,2.8,7,0.4,200],["Avocado",160,2,9,15,80],
-["Tofu",120,13,2,7,150],["Linsen (gekocht)",116,9,20,0.4,200],["Kidneybohnen (Dose)",90,6,13,0.5,125],["Hüttenkäse",98,12,3,4.3,200],
-["Putenbrust",105,24,0,1,150],["Beeren (gemischt)",45,0.8,9,0.4,125],["Orangensaft",45,0.7,10,0.2,250],["Dunkle Schokolade 70 %",580,8,36,42,20],
-["Proteinriegel",360,33,35,11,60],["Wraps (Weizen)",300,8,50,7,60],["Mozzarella light",160,19,1,9,125],["Erdbeeren",32,0.7,7.7,0.3,150]];
 const TEMPLATES={
   ganz:{label:"Ganzkörper",sub:"3× pro Woche · ideal für den Einstieg",days:[["Ganzkörper A",1,[["Kniebeuge",3,"5",60],["Bankdrücken",3,"5",50],["Langhantelrudern",3,"8",45],["Plank",3,"45",0]]],["Ganzkörper B",3,[["Kreuzheben",3,"5",80],["Schulterdrücken",3,"6",30],["Latziehen",3,"10",45],["Ausfallschritte",3,"10",20]]],["Ganzkörper C",5,[["Kniebeuge",3,"8",55],["Schrägbankdrücken",3,"8",40],["Kabelrudern",3,"10",45],["Bizepscurls",2,"12",12]]]]},
   ppl:{label:"Push / Pull / Beine",sub:"3× pro Woche · Muskelaufbau",days:[["Push",1,[["Bankdrücken",4,"6-8",60],["Schulterdrücken",3,"8-10",35],["Dips",3,"10",0],["Seitheben",3,"15",8],["Trizepsdrücken",3,"12",20]]],["Pull",3,[["Klimmzüge",4,"6-8",0],["Langhantelrudern",3,"8-10",50],["Face Pulls",3,"15",15],["Bizepscurls",3,"10-12",12]]],["Beine",5,[["Kniebeuge",4,"6-8",70],["Rumänisches Kreuzheben",3,"8-10",60],["Beinpresse",3,"12",100],["Wadenheben",4,"15",40]]]]},
@@ -359,6 +348,7 @@ function ring(v,t){
 const bar=(pct,cls="")=>`<div class="bar ${cls}" role="presentation"><i style="width:${clamp(pct,0,100).toFixed(1)}%"></i></div>`;
 
 /* ---------- UI-Zustand ---------- */
+let foodQ="",foodCat="Alle";
 let libQ="",libCat="Alle",libDay=null;
 let route="heute",foodDate=iso(),progEx=null,pendingRender=false,toastT=null,installEvt=null,swWaiting=null;
 let active=null;try{active=JSON.parse(lsGet(LS+"active")||"null")}catch(e){active=null}
@@ -499,18 +489,15 @@ function viewFood(){
   let html=head("ernaehrung","Kalorientracker",esc(label),`<div class="row"><button class="icon" data-a="fday" data-n="-1" aria-label="Vorheriger Tag">‹</button>${d!==today?`<button data-a="fday" data-n="0">Heute</button>`:""}<button class="icon" data-a="fday" data-n="1" aria-label="Nächster Tag" ${d>=today?"disabled":""}>›</button></div>`)+`<div class="grid">`;
   html+=`<div class="card">${cardHead("zap","Bilanz",`<span class="muted small">Ziel ${nf(t.kcal,0)} kcal</span>`)}<div class="ring-wrap">${ring(tot.kcal,t.kcal)}<div class="macros">${macroRow("Eiweiß",tot.p,t.protein,"p")}${macroRow("Kohlenhydrate",tot.c,t.carbs,"c")}${macroRow("Fett",tot.f,t.fat,"f")}</div></div>
   <div style="margin-top:18px"><div class="row between small" style="margin-bottom:6px"><b class="row" style="gap:6px">${icon("droplet")}Wasser</b><span class="muted"><span class="num">${nf(fd.water/1000,2)}</span> / ${nf(t.water/1000,1)} l</span></div>${bar(fd.water/t.water*100,fd.water>=t.water?"good":"water")}<div class="row" style="margin-top:10px"><button class="sm" data-a="water" data-ml="250" data-d="${d}">+ 250 ml</button><button class="sm" data-a="water" data-ml="500" data-d="${d}">+ 500 ml</button><button class="ghost sm" data-a="water" data-ml="-250" data-d="${d}">− 250</button></div></div></div>`;
-  const foods=allFoods();
-  html+=`<div class="card">${cardHead("plus","Essen hinzufügen")}`;
+  html+=`<div class="card">${cardHead("plus","Essen hinzufügen")}<button class="primary wide" data-a="scan-open">${icon("scan")}Barcode scannen</button>`;
   const recent=recentFoods();
-  if(recent.length)html+=`<div class="label" style="margin-bottom:8px">Schnell nochmal</div><div class="chips" style="margin-bottom:16px">${recent.map((r,i)=>`<button class="chip" data-a="food-re" data-i="${i}">${esc(r.name)} · ${nf(r.kcal,0)}</button>`).join("")}</div>`;
-  html+=`<form data-f="food-add" class="stack" style="gap:10px" autocomplete="off">
-   <div class="fields" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><label class="f">Lebensmittel<input id="f-name" list="food-list" data-i="food" placeholder="z. B. Haferflocken" required></label><label class="f">Menge (g)<input id="f-g" inputmode="decimal" data-i="food" placeholder="100"></label></div>
-   <datalist id="food-list">${foods.map(f=>`<option value="${esc(f[0])}">${f[1]} kcal / 100 g</option>`).join("")}</datalist>
-   <div class="fields" style="grid-template-columns:repeat(4,minmax(0,1fr))"><label class="f">kcal<input id="f-k" inputmode="decimal" required></label><label class="f">Eiweiß<input id="f-p" inputmode="decimal"></label><label class="f">KH<input id="f-c" inputmode="decimal"></label><label class="f">Fett<input id="f-f" inputmode="decimal"></label></div>
-   <label class="f">Mahlzeit<select id="f-meal">${MEALS.map(m=>`<option ${m===defaultMeal()?"selected":""}>${m}</option>`).join("")}</select></label>
-   <label class="row small muted" style="gap:10px;flex-wrap:nowrap;min-height:44px"><input id="f-save" type="checkbox"> Als eigenes Lebensmittel merken</label>
-   <p class="muted small" id="f-hint" style="margin:0">Lebensmittel aus der Liste wählen und Menge eingeben, die Nährwerte werden ausgerechnet.</p>
-   <button class="primary wide">${icon("plus")}Hinzufügen</button></form></div>`;
+  if(recent.length)html+=`<div class="label" style="margin:16px 0 8px">Schnell nochmal</div><div class="chips">${recent.slice(0,6).map((r,i)=>`<button class="chip" data-a="food-re" data-i="${i}">${esc(r.name)} · ${nf(r.kcal,0)}</button>`).join("")}</div>`;
+  const cats=["Alle",...(get("foods").custom.length?["Eigene"]:[]),...Object.keys(FOOD_CATS)];if(!cats.includes(foodCat))foodCat="Alle";
+  html+=`<label class="f" style="margin-top:16px">Lebensmittel oder Mahlzeit suchen<input type="search" data-i="foodq" value="${esc(foodQ)}" placeholder="z. B. Banane, Döner, Brötchen" autocomplete="off" enterkeyhint="search"></label>
+   <div class="chips food-cats" role="group" aria-label="Kategorie">${cats.map(c=>`<button class="chip ${c===foodCat?"on":""}" data-a="foodcat" data-c2="${esc(c)}" aria-pressed="${c===foodCat}">${esc(c)}</button>`).join("")}</div>
+   <div id="food-db" class="lib-list">${foodList()}</div>
+   <p class="muted small" style="margin:8px 0 0">Plus trägt eine Portion ein. Auf den Namen tippen ändert Menge und Mahlzeit. Die Werte sind Durchschnittswerte.</p>
+   <button class="wide" style="margin-top:12px" data-a="food-own">Selbst eintragen</button></div>`;
   html+=`<div class="card">${cardHead("ernaehrung","Mahlzeiten")}`;
   if(!fd.items.length)html+=`<div class="empty">Für diesen Tag ist noch nichts eingetragen.</div>`;
   for(const m of MEALS){const its=fd.items.filter(i=>i.meal===m);if(!its.length)continue;const k=its.reduce((a,i)=>a+(+i.kcal||0),0);
@@ -521,8 +508,26 @@ function viewFood(){
   html+=`<div class="card">${cardHead("fortschritt","Letzte 7 Tage",`<span class="muted small">Ø ${avg.length?nf(avg.reduce((a,x)=>a+x.v,0)/avg.length,0):"–"} kcal</span>`)}${barChart(days,{target:t.kcal,unit:"kcal",label:"Kalorien der letzten 7 Tage"})}<p class="muted small" style="margin:6px 0 0">Antippen zeigt den Wert. Gestrichelt: dein Tagesziel, rot: mehr als 5 % drüber.</p></div>`;
   return html+`</div>`;
 }
-function allFoods(){return[...get("foods").custom.map(f=>[f.name,f.kcal,f.p,f.c,f.f,f.por||100]),...FOODS]}
+// Eigene und gescannte Produkte zuerst, dann die eingebaute Liste (foods.js)
+function allFoods(){return[...get("foods").custom.map(f=>[f.name,+f.kcal||0,+f.p||0,+f.c||0,+f.f||0,+f.por||100,"Portion","Eigene",f.code||""]),...FOOD_DB]}
 function findFood(n){n=norm(n);return allFoods().find(f=>norm(f[0])===n)}
+// Suche ohne Rücksicht auf Umlaute: „doener“, „doner“ und „Döner“ treffen alle
+const fold=s=>norm(s).replace(/ß/g,"ss").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/([aou])e/g,"$1");
+function foodList(){
+  const q=fold(foodQ).split(/\s+/).filter(Boolean);let l=allFoods().map((f,i)=>({f,i}));
+  if(q.length)l=l.filter(x=>{const t=fold(x.f[0]+" "+x.f[8]);return q.every(w=>t.includes(w))}).map(x=>{const n=fold(x.f[0]);x.s=n.startsWith(q[0])?0:n.includes(q[0])?1:2;return x}).sort((a,b)=>a.s-b.s);
+  else if(foodCat!=="Alle")l=l.filter(x=>x.f[7]===foodCat);
+  if(!l.length)return`<div class="empty">Nichts gefunden. Scanne den Barcode oder trag es selbst ein.</div>`;
+  return`<ul class="list">${l.map(({f,i})=>`<li><button class="food-row grow" data-a="food-open" data-i="${i}"><b>${esc(f[0])}</b><span class="muted small">${porText(f)} · ${nf(f[1]*f[5]/100,0)} kcal</span></button><button class="icon" data-a="food-one" data-i="${i}" aria-label="${esc(f[0])}: eine Portion eintragen">${icon("plus")}</button></li>`).join("")}</ul>`;
+}
+const porText=f=>`${/^\d/.test(f[6])||f[6]==="Halbe"?"":"1 "}${esc(f[6])} (${nf(f[5],0)} ${unitOf(f)})`;
+const unitOf=f=>f[7]==="Getränke"||/^Milch |drink$/.test(f[0])?"ml":"g";
+const portion=(f,g)=>({kcal:Math.round(f[1]*g/100),p:+(f[2]*g/100).toFixed(1),c:+(f[3]*g/100).toFixed(1),f:+(f[4]*g/100).toFixed(1)});
+function addFood(f,g,meal){
+  const keep=$("#food-db")?.scrollTop||0;buzz(10);
+  update("f-"+foodDate,d=>{d.items.push({id:uid(),name:f[0],g,meal,...portion(f,g)})});
+  const l=$("#food-db");if(l)l.scrollTop=keep;toast(`${f[0]} eingetragen (${nf(f[1]*g/100,0)} kcal).`);checkBadges();
+}
 function defaultMeal(){const h=new Date().getHours()+new Date().getMinutes()/60;return h<10.5?MEALS[0]:h<15?MEALS[1]:h<17.5?MEALS[3]:h<21.5?MEALS[2]:MEALS[3]}
 function recentFoods(){
   const seen=new Set(),out=[];for(let i=0;i<21&&out.length<10;i++){const d=addDays(iso(),-i);const its=foodDay(d).items.slice().reverse();for(const it of its){const k=norm(it.name)+"|"+it.kcal;if(seen.has(k))continue;seen.add(k);out.push(it);if(out.length>=10)break}}
@@ -623,7 +628,7 @@ function render(){
   if(prev!==route){m.classList.remove("enter");void m.offsetWidth;m.classList.add("enter");const a=document.querySelector('#tabs a[aria-current]');a&&a.scrollIntoView({inline:"nearest",block:"nearest"})}else scrollTo(0,sy);
   renderRest();
 }
-addEventListener("hashchange",()=>{render();scrollTo(0,0)});
+addEventListener("hashchange",()=>{closeSheet();render();scrollTo(0,0)});
 
 /* ---------- Training ---------- */
 function startSession(dayId){
@@ -727,6 +732,16 @@ const actions={
   fday:el=>{const n=+el.dataset.n;foodDate=n===0?iso():addDays(foodDate,n);if(foodDate>iso())foodDate=iso();render()},
   "food-del":el=>update("f-"+foodDate,d=>{d.items=d.items.filter(i=>i.id!==el.dataset.id)}),
   "food-re":el=>{const r=recentFoods()[+el.dataset.i];if(!r)return;buzz(10);update("f-"+foodDate,d=>{d.items.push({...r,id:uid(),meal:foodDate===iso()?defaultMeal():r.meal})});toast(r.name+" hinzugefügt.");checkBadges()},
+  foodcat:el=>{foodCat=el.dataset.c2;foodQ="";const q=document.querySelector('[data-i="foodq"]');if(q)q.value="";document.querySelectorAll('[data-a="foodcat"]').forEach(b=>{const on=b.dataset.c2===foodCat;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});const l=$("#food-db");l.innerHTML=foodList();l.scrollTop=0},
+  "food-one":el=>{const f=allFoods()[+el.dataset.i];if(f)addFood(f,f[5],defaultMeal())},
+  "food-open":el=>{const f=allFoods()[+el.dataset.i];if(f)openFood(f)},
+  "food-x":el=>{$("#s-g").value=String(+(sheetFood.f[5]*+el.dataset.x).toFixed(1)).replace(".",",");sheetCalc()},
+  "food-forget":()=>{const n=norm(sheetFood.f[0]);closeSheet();update("foods",d=>{d.custom=d.custom.filter(c=>norm(c.name)!==n)});toast("Aus deiner Liste entfernt.")},
+  "food-own":()=>openOwn(),
+  "scan-open":()=>openScan(),
+  "scan-torch":el=>toggleTorch(el),
+  "scan-photo":()=>{stopScan();$("#scan-box").hidden=true;scanMsg("Wähle ein Foto, auf dem der Barcode gut zu sehen ist.");$("#scan-file").click()},
+  "sheet-close":()=>closeSheet(),
   "bw-del":el=>update("body",b=>{b.weights=b.weights.filter(w=>w.date!==el.dataset.d)}),
   "m-del":el=>update("body",b=>{b.measures=b.measures.filter(m=>m.id!==el.dataset.id)}),
   libcat:el=>{libCat=el.dataset.c2;document.querySelectorAll('[data-a="libcat"]').forEach(b=>{const on=b.dataset.c2===libCat;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});$("#lib-list").innerHTML=libList()},
@@ -749,8 +764,9 @@ function syncSessionInputs(){if(!active)return;document.querySelectorAll('[data-
 function arm(el){el.dataset.armed="1";el._t=el.innerHTML;el.textContent=el.dataset.confirm;el.classList.add("armed");buzz(15);setTimeout(()=>{if(el.isConnected&&el.dataset.armed){delete el.dataset.armed;el.innerHTML=el._t;el.classList.remove("armed")}},3500)}
 document.addEventListener("click",e=>{
   if(e.target.id==="celebrate"){e.target.hidden=true;return}
+  if(e.target.id==="sheet"){closeSheet();return}
   const el=e.target.closest("[data-a]");if(!el)return;e.preventDefault();if(el.dataset.confirm&&!el.dataset.armed){arm(el);return}actions[el.dataset.a]?.(el,e)});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#celebrate").hidden)$("#celebrate").hidden=true});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(!$("#celebrate").hidden)$("#celebrate").hidden=true;else if(!$("#sheet").hidden)closeSheet()});
 
 const changes={
   set:el=>{const s=active?.exercises[+el.dataset.ex]?.sets[+el.dataset.set];if(s){s[el.dataset.k]=el.value.trim();saveActive()}},
@@ -768,24 +784,28 @@ const changes={
 };
 document.addEventListener("change",e=>{
   if(e.target.id==="import-file"){const f=e.target.files&&e.target.files[0];if(f)importBackup(f);e.target.value="";return}
+  if(e.target.id==="scan-file"){const f=e.target.files&&e.target.files[0];if(f)scanPhoto(f);e.target.value="";return}
   const el=e.target.closest("[data-c]");if(!el)return;changes[el.dataset.c]?.(el,e);if(!["set","notes"].includes(el.dataset.c))requestRender()});
 document.addEventListener("input",e=>{const el=e.target;
   if(el.dataset.i==="libq"){libQ=el.value;$("#lib-list").innerHTML=libList();return}
   if(el.dataset.i==="orm")$("#orm-out").innerHTML=ormOut(num($("#orm-w").value),Math.round(num($("#orm-r").value)||0));
   if(el.dataset.i==="plates")$("#pl-out").innerHTML=platesOut(num($("#pl-t").value),num($("#pl-b").value));
-  if(el.dataset.i==="food"){const f=findFood($("#f-name").value);const hint=$("#f-hint");if(!f){hint.textContent="Unbekanntes Lebensmittel: trag die Nährwerte selbst ein.";return}
-    if(el.id==="f-name"&&!$("#f-g").value)$("#f-g").value=f[5];const g=num($("#f-g").value)||100,x=g/100;
-    $("#f-k").value=Math.round(f[1]*x);$("#f-p").value=+(f[2]*x).toFixed(1);$("#f-c").value=+(f[3]*x).toFixed(1);$("#f-f").value=+(f[4]*x).toFixed(1);hint.textContent=`${f[0]}: ${f[1]} kcal je 100 g`}
+  if(el.dataset.i==="foodq"){foodQ=el.value;const l=$("#food-db");l.innerHTML=foodList();l.scrollTop=0;return}
+  if(el.id==="s-g")sheetCalc();
 });
 const forms={
   "weight-quick":()=>{const kg=num($("#wq").value);if(!kg||kg<20||kg>400){toast("Gib ein Gewicht zwischen 20 und 400 kg ein.");return}addWeight(iso(),kg)},
   "weight-add":()=>{const kg=num($("#bw-kg").value),d=$("#bw-d").value;if(!kg||!d){toast("Datum und Gewicht ausfüllen.");return}addWeight(d,kg)},
   "measure-add":()=>{const m={id:uid(),date:iso()};let any=false;for(const k of["waist","chest","hip","arm","thigh","bf"]){const v=num($("#m-"+k).value);if(v!=null){m[k]=v;any=true}}if(!any){toast("Trag mindestens einen Wert ein.");return}update("body",b=>{b.measures.push(m)});toast("Messung gespeichert.")},
   "ex-add":()=>{const n=$("#new-ex").value.trim();if(!n)return;syncSessionInputs();active.exercises.push(mkEx(n,null));saveActive();render()},
-  "food-add":()=>{const name=$("#f-name").value.trim(),kcal=num($("#f-k").value);if(!name||kcal==null){toast("Name und Kalorien sind nötig.");return}
-    const it={id:uid(),name,g:num($("#f-g").value),meal:$("#f-meal").value,kcal:Math.round(kcal),p:num($("#f-p").value)||0,c:num($("#f-c").value)||0,f:num($("#f-f").value)||0};
-    if($("#f-save").checked&&!FOODS.some(f=>norm(f[0])===norm(name))){const g=it.g||100,x=100/g;update("foods",fd=>{fd.custom=fd.custom.filter(c=>norm(c.name)!==norm(name));fd.custom.unshift({name,kcal:Math.round(it.kcal*x),p:+(it.p*x).toFixed(1),c:+(it.c*x).toFixed(1),f:+(it.f*x).toFixed(1),por:g})},false)}
-    buzz(10);update("f-"+foodDate,d=>{d.items.push(it)});toast(name+" eingetragen.");checkBadges()}
+  "food-sheet":()=>{const{f,save}=sheetFood,g=num($("#s-g").value);if(!g||g<=0||g>5000){toast("Gib eine Menge zwischen 1 und 5000 ein.");return}
+    const meal=$("#s-meal").value;if(save)saveCustom({...save,por:g});closeSheet();addFood(f,g,meal)},
+  "food-own":()=>{const name=$("#o-name").value.trim(),g=num($("#o-g").value)||100,v=["k","p","c","f"].map(k=>num($("#o-"+k).value));
+    if(!name||v[0]==null){toast("Name und Kalorien sind nötig.");return}
+    if(v.some(x=>x<0)||v[0]>950||g<=0||g>5000){toast("Bitte prüfe die Werte: Sie gelten je 100 g.");return}
+    const code=ownCode,meal=$("#o-meal").value,f=[name,v[0],v[1]||0,v[2]||0,v[3]||0,g,"Portion","Eigene",""];
+    if($("#o-save").checked)saveCustom({name,kcal:f[1],p:f[2],c:f[3],f:f[4],por:g,...(code?{code}:{})});closeSheet();addFood(f,g,meal)},
+  "scan-code":()=>{const c=$("#scan-code").value.replace(/\D/g,"");if(!Barcode.valid(c)){scanMsg("Die Nummer stimmt nicht. Bitte alle 8 oder 13 Ziffern prüfen.",true);return}lookup(c)}
 };
 forms.secret=async()=>{
   const inp=$("#secret-code"),msg=$("#secret-msg"),btn=$("#secret-go");const code=inp.value.trim();if(!code)return;
@@ -806,6 +826,114 @@ let logoTaps=[];
 document.addEventListener("pointerdown",e=>{if(!e.target.closest(".brand h1")||!$("#celebrate").hidden)return;const now=Date.now();logoTaps=logoTaps.filter(t=>now-t<3000);logoTaps.push(now);if(logoTaps.length>=5){logoTaps=[];buzz(30);openSecret()}});
 function addWeight(date,kg){update("body",b=>{b.weights=b.weights.filter(w=>w.date!==date);b.weights.push({date,kg});b.weights.sort((a,c)=>a.date<c.date?-1:1)});toast("Gewicht gespeichert.");checkBadges()}
 document.addEventListener("submit",e=>{const f=e.target.closest("[data-f]");if(!f)return;e.preventDefault();forms[f.dataset.f]?.()});
+
+/* ---------- Eingabe-Blatt: Menge, eigenes Lebensmittel, Scanner ---------- */
+let sheetFood=null,ownCode="",sheetBack=null,scan=null,lookupNo=0;
+function openSheet(html){const el=$("#sheet");if(el.hidden)sheetBack=document.activeElement;el.innerHTML=`<div class="card">${html}</div>`;el.hidden=false;el.scrollTop=0;el.focus()}
+function closeSheet(){stopScan();lookupNo++;const el=$("#sheet");if(!el||el.hidden)return;el.hidden=true;el.innerHTML="";if(sheetBack&&sheetBack.isConnected)sheetBack.focus({preventScroll:true});sheetBack=null}
+const sheetHead=t=>`<div class="card-head"><h3 id="sheet-title">${esc(t)}</h3><button class="ghost icon" data-a="sheet-close" aria-label="Schließen">${icon("x")}</button></div>`;
+const mealSel=id=>`<label class="f">Mahlzeit<select id="${id}">${MEALS.map(m=>`<option ${m===defaultMeal()?"selected":""}>${m}</option>`).join("")}</select></label>`;
+function saveCustom(c){update("foods",d=>{d.custom=d.custom.filter(x=>norm(x.name)!==norm(c.name)&&!(c.code&&x.code===c.code));d.custom.unshift(c)},false)}
+// save: Produktdaten, die beim Eintragen in „Eigene“ gemerkt werden (gescannte Produkte)
+function openFood(f,save=null){
+  stopScan();sheetFood={f,save};const u=unitOf(f),own=f[7]==="Eigene"&&!save;
+  openSheet(`${sheetHead(f[0])}<form data-f="food-sheet" class="stack" style="gap:12px" autocomplete="off">
+   <p class="muted small" style="margin:0">${nf(f[1],0)} kcal je 100 ${u}${save?" · Quelle: Open Food Facts, bitte kurz mit der Packung vergleichen":""}</p>
+   <div class="seg" role="group" aria-label="Portionen">${[[.5,"½"],[1,"1"],[1.5,"1½"],[2,"2"],[3,"3"]].map(([x,l])=>`<button type="button" data-a="food-x" data-x="${x}" aria-label="${l} Portionen">${l}×</button>`).join("")}</div>
+   <div class="fields" style="grid-template-columns:1fr 1fr"><label class="f">Menge (${u})<input id="s-g" inputmode="decimal" value="${String(f[5]).replace(".",",")}"></label>${mealSel("s-meal")}</div>
+   <div id="s-out" class="kpis" aria-live="polite"></div>
+   <button class="primary wide">${icon("plus")}Eintragen</button>
+   ${own?`<button type="button" class="ghost danger wide" data-a="food-forget" data-confirm="Wirklich entfernen?">Aus „Eigene“ entfernen</button>`:""}</form>`);
+  sheetCalc();
+}
+function sheetCalc(){
+  const{f}=sheetFood,g=num($("#s-g").value)||0,v=portion(f,g);
+  document.querySelectorAll('[data-a="food-x"]').forEach(b=>b.setAttribute("aria-pressed",Math.abs(f[5]*+b.dataset.x-g)<.06));
+  $("#s-out").innerHTML=[["kcal",v.kcal,""],["Eiweiß",v.p," g"],["KH",v.c," g"],["Fett",v.f," g"]].map(([l,x,u])=>`<div class="kpi"><span class="label">${l}</span><span class="mid">${nf(x,0)}<small>${u}</small></span></div>`).join("");
+}
+function openOwn(pre={}){
+  stopScan();ownCode=pre.code||"";const val=x=>x==null?"":esc(String(x).replace(".",","));
+  openSheet(`${sheetHead("Selbst eintragen")}<form data-f="food-own" class="stack" style="gap:12px" autocomplete="off">
+   <p class="muted small" style="margin:0" role="status">${pre.msg?esc(pre.msg):"Die Nährwerte je 100 g stehen hinten auf der Packung."}</p>
+   <label class="f">Name<input id="o-name" maxlength="80" value="${esc(pre.name||"")}" required></label>
+   <div class="fields" style="grid-template-columns:1fr 1fr">${[["k","kcal je 100 g"],["p","Eiweiß (g)"],["c","Kohlenhydrate (g)"],["f","Fett (g)"]].map(([k,l])=>`<label class="f">${l}<input id="o-${k}" inputmode="decimal" value="${val(pre[k])}" ${k==="k"?"required":""}></label>`).join("")}
+   <label class="f">Gegessen (g)<input id="o-g" inputmode="decimal" placeholder="100" value="${val(pre.por)}"></label>${mealSel("o-meal")}</div>
+   <label class="row small muted" style="gap:10px;flex-wrap:nowrap;min-height:44px"><input id="o-save" type="checkbox" checked> ${ownCode?"Merken und beim nächsten Scan erkennen":"In „Eigene“ merken"}</label>
+   <button class="primary wide">${icon("plus")}Eintragen</button></form>`);
+}
+
+function scanMsg(t,bad){const m=$("#scan-msg");if(m){m.textContent=t;m.style.color=bad?"var(--danger)":""}}
+async function openScan(){
+  openSheet(`${sheetHead("Barcode scannen")}<div class="scan-box" id="scan-box"><video id="scan-video" playsinline muted autoplay></video><div class="scan-frame" aria-hidden="true"></div><button class="icon" id="scan-torch" data-a="scan-torch" aria-label="Licht" aria-pressed="false" hidden>${icon("zap")}</button></div>
+   <p id="scan-msg" class="small" role="status" style="margin:12px 0">Kamera startet …</p>
+   <form data-f="scan-code" class="scan-manual" autocomplete="off"><label class="f">Oder Nummer eintippen<input id="scan-code" inputmode="numeric" maxlength="16" placeholder="Ziffern unter dem Barcode"></label><button>Suchen</button></form>
+   <button class="ghost wide" style="margin-top:8px" data-a="scan-photo">Foto vom Barcode nehmen</button><input id="scan-file" type="file" accept="image/*" hidden>
+   <p class="muted small" style="margin:8px 0 0">Nur die Nummer geht an Open Food Facts. Das Kamerabild bleibt auf deinem Gerät.</p>`);
+  stopScan();const me=scan={stream:null,timer:0,last:"",native:null};
+  const fail=t=>{if(scan!==me)return;stopScan();const b=$("#scan-box");if(b)b.hidden=true;scanMsg(t,true)};
+  if(!navigator.mediaDevices?.getUserMedia)return fail("Dieser Browser gibt die Kamera nicht frei. Tipp die Nummer ein.");
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});
+    if(scan!==me){st.getTracks().forEach(t=>t.stop());return} // inzwischen geschlossen
+    me.stream=st;const v=$("#scan-video");v.srcObject=st;await v.play().catch(()=>{});
+    if(scan!==me)return;
+    const tr=st.getVideoTracks()[0],caps=tr.getCapabilities?.()||{};
+    if(caps.torch)$("#scan-torch").hidden=false;
+    if(caps.focusMode?.includes("continuous"))tr.applyConstraints({advanced:[{focusMode:"continuous"}]}).catch(()=>{});
+  }catch(e){return fail(e.name==="NotAllowedError"?"Kamera nicht erlaubt. Erlaube sie in den Browser-Einstellungen oder tipp die Nummer ein.":e.name==="NotFoundError"?"Keine Kamera gefunden. Tipp die Nummer ein.":"Die Kamera lässt sich nicht öffnen. Tipp die Nummer ein.")}
+  try{if("BarcodeDetector" in window&&(await BarcodeDetector.getSupportedFormats()).includes("ean_13"))me.native=new BarcodeDetector({formats:["ean_13","ean_8","upc_a"]})}catch(e){}
+  if(scan!==me)return;
+  scanMsg("Halte den Barcode in den Rahmen, etwa eine Handbreit entfernt.");
+  const cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});
+  const tick=async()=>{
+    const v=$("#scan-video");if(scan!==me||!v)return;
+    if(v.videoWidth){
+      let hit="",sure=false;
+      if(me.native)try{const r=await me.native.detect(v);hit=r.map(x=>x.rawValue).find(Barcode.valid)||"";sure=!!hit}catch(e){me.native=null}
+      if(scan!==me)return;
+      if(!hit){const cw=v.videoWidth,ch=v.videoHeight,k=Math.min(1,1280/Math.max(cw,ch));cv.width=Math.round(cw*k);cv.height=Math.round(ch*k);cx.drawImage(v,0,0,cv.width,cv.height);hit=Barcode.decode(cx.getImageData(0,0,cv.width,cv.height))||""}
+      // Der eigene Leser muss denselben Code zweimal sehen
+      if(hit&&(sure||hit===me.last)){buzz(60);lookup(hit);return}
+      if(hit)me.last=hit;
+    }
+    me.timer=setTimeout(tick,90);
+  };tick();
+}
+function stopScan(){if(!scan)return;clearTimeout(scan.timer);scan.stream?.getTracks().forEach(t=>t.stop());scan=null}
+async function toggleTorch(el){const t=scan?.stream?.getVideoTracks()[0];if(!t)return;const on=el.getAttribute("aria-pressed")!=="true";try{await t.applyConstraints({advanced:[{torch:on}]});el.setAttribute("aria-pressed",on)}catch(e){toast("Das Licht lässt sich nicht einschalten.")}}
+async function scanPhoto(file){
+  scanMsg("Foto wird gelesen …");let code=null;
+  try{const b=await createImageBitmap(file),cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});
+    for(const max of[1600,1000,2600]){const k=Math.min(1,max/Math.max(b.width,b.height));cv.width=Math.round(b.width*k);cv.height=Math.round(b.height*k);cx.drawImage(b,0,0,cv.width,cv.height);code=Barcode.decode(cx.getImageData(0,0,cv.width,cv.height),60);if(code)break}
+  }catch(e){}
+  if($("#sheet").hidden)return;
+  if(code)lookup(code);else scanMsg("Kein Barcode erkannt. Geh näher ran oder tipp die Nummer ein.",true);
+}
+// Erst in den eigenen Produkten suchen (geht offline), dann bei Open Food Facts
+async function lookup(raw){
+  const code=Barcode.normalize(raw);stopScan();const box=$("#scan-box");if(box)box.hidden=true;
+  const own=get("foods").custom.find(c=>c.code===code);if(own){openFood(allFoods().find(f=>f[7]==="Eigene"&&f[8]===code));return}
+  // 13-stellig mit 2 am Anfang: interner Code des Ladens (Theke, Waage), nicht eindeutig
+  if(code.length===13&&code[0]==="2"){openOwn({msg:"Das ist ein interner Code des Ladens, z. B. von der Frischetheke. Such das Lebensmittel in der Liste oder trag es hier ein."});return}
+  const me=++lookupNo;scanMsg("Code "+code+" erkannt, Produkt wird gesucht …");
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),12000);let p=null,err=false;
+  try{
+    const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_de,brands,serving_quantity,nutriments`,{signal:ac.signal,credentials:"omit",referrerPolicy:"no-referrer"});
+    if(r.ok)p=(await r.json()).product||null;else if(r.status!==404)err=true;
+  }catch(e){err=true}
+  clearTimeout(to);if(me!==lookupNo||$("#sheet").hidden)return;
+  if(err){openOwn({code,msg:"Open Food Facts ist gerade nicht erreichbar (offline?). Trag die Werte von der Packung ein, dann klappt der nächste Scan auch ohne Internet."});return}
+  if(!p){openOwn({code,msg:"Dieses Produkt kennt die Datenbank noch nicht. Trag es einmal ein, danach erkennt es der Scanner."});return}
+  const n=p.nutriments||{},v=x=>{const y=num(x);return y!=null&&y>=0&&y<=100?+y.toFixed(1):null};
+  let k=num(n["energy-kcal_100g"]);if(k==null){const kj=num(n["energy-kj_100g"]??n.energy_100g);if(kj!=null)k=kj/4.184}
+  k=k!=null&&k>=0&&k<=950?Math.round(k):null;
+  const title=String(p.product_name_de||p.product_name||"").trim(),brand=String(p.brands||"").split(",")[0].trim();
+  const name=(title&&brand&&!norm(title).includes(norm(brand))?`${title} (${brand})`:title||brand).slice(0,80);
+  const pr=v(n.proteins_100g),c=v(n.carbohydrates_100g),f=v(n.fat_100g),sq=num(p.serving_quantity),por=sq>0&&sq<=2000?+sq.toFixed(1):100;
+  if(!name||k==null||pr==null||c==null||f==null){openOwn({code,name,k,p:pr,c,f,por,msg:"Bei diesem Produkt fehlen Angaben. Ergänze sie von der Packung."});return}
+  openFood([name,k,pr,c,f,por,"Portion","Eigene",code],{name,kcal:k,p:pr,c,f,por,code});
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&scan)closeSheet()});
 
 /* ---------- App-Start ---------- */
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;if(route==="profil")render()});

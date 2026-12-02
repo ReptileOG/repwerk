@@ -1,11 +1,13 @@
 // Repwerk Service Worker: macht die App offline-fähig.
 // Bei jeder Änderung an den App-Dateien VERSION erhöhen, damit Handys das Update laden.
-const VERSION = "repwerk-v7";
+const VERSION = "repwerk-v8";
 const CORE = [
   "./",
   "./index.html",
   "./app.css",
   "./app.js",
+  "./foods.js",
+  "./barcode.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

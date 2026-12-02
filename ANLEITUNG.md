@@ -10,6 +10,8 @@ Daten **nur auf deinem Handy**. Es gibt kein Konto, keine Cloud und keine Abhän
 |---|---|
 | `index.html` | Die App |
 | `app.js`, `app.css` | Programmlogik und Design |
+| `foods.js` | Liste der Lebensmittel und Mahlzeiten (Durchschnittswerte) |
+| `barcode.js` | Barcode-Leser |
 | `manifest.webmanifest` | Name, Icon und Farben für den Startbildschirm |
 | `sw.js` | Service Worker: macht die App offline-fähig |
 | `icons/` | App-Icons |
@@ -53,10 +55,17 @@ Danach brauchst du die Webseite nicht mehr. Die App startet vom Icon und läuft 
 - Achtung: Wenn du die App deinstallierst oder die Website-Daten im Browser löschst, sind die
   Einträge weg. Mach deshalb ab und zu ein Backup.
 
+## Barcode-Scanner
+
+- *Ernährung → Barcode scannen*. Beim ersten Mal fragt das Handy nach der Kamera-Erlaubnis.
+- Nur die Barcode-Nummer wird an [Open Food Facts](https://de.openfoodfacts.org) geschickt, das
+  Kamerabild bleibt auf dem Gerät. Die Produktdaten stehen unter der Open Database License (ODbL).
+- Eingetragene Produkte merkt sich die App unter „Eigene“. Beim nächsten Scan geht das auch offline.
+
 ## Updates
 
 Wenn du etwas an den Dateien änderst:
-1. In `sw.js` die Zeile `const VERSION = "repwerk-v7";` hochzählen (v8, v9 …).
+1. In `sw.js` die Zeile `const VERSION = "repwerk-v8";` hochzählen (v9, v10 …).
 2. Den Ordner neu hochladen (Netlify: erneut draufziehen; GitHub: Dateien ersetzen).
 3. Auf dem Handy erscheint beim nächsten Öffnen **„Neue Version verfügbar“**. Die Daten bleiben
    dabei erhalten.
