@@ -147,7 +147,7 @@ function defaults(key){
   if(key==="profile")return{sex:"m",age:30,height:178,weight:78,activity:1.55,goal:"cut",goalWeight:null,water:2500,rest:90,kcal:null};
   if(key==="plan")return{days:[],goals:{},weekly:3};
   if(key==="body")return{weights:[],measures:[]};
-  if(key==="foods")return{custom:[]};
+  if(key==="foods")return{custom:[],dishes:starterDishes()};
   if(key==="badges")return{seen:[]};
   if(key.startsWith("w-"))return{items:[]};
   if(key.startsWith("f-"))return{items:[],water:0};
@@ -160,6 +160,14 @@ const saveSettings=()=>lsSet(LS+"settings",JSON.stringify(settings));
 function isDark(){const t=settings.theme||"system";return t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)}
 function applyTheme(){const t=settings.theme||"system";if(t==="system")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",t);
   document.querySelector('meta[name="theme-color"]').setAttribute("content",isDark()?"#2A3342":"#FFFFFF")}
+
+// Startgericht. Sobald die eigene Liste gespeichert ist, gilt nur noch sie (gelöscht bleibt gelöscht).
+const toIng=(f,g)=>({name:f[0],g,k:f[1],p:f[2],c:f[3],f:f[4],u:unitOf(f)});
+const starterDishes=()=>[{id:"muesli",name:"Mein Müsli",serv:1,items:[["Haferflocken",60],["Naturjoghurt 3,5 %",100],["Skyr",100],["Erdnussbutter",15],["Rosinen",20],["Ahornsirup",10],["Schokostreusel",10]].map(([n,g])=>toIng(FOOD_DB.find(f=>f[0]===n),g))}];
+function dishSum(d){const t={g:0,k:0,p:0,c:0,f:0};for(const i of d.items||[]){const g=+i.g||0;t.g+=g;for(const x of["k","p","c","f"])t[x]+=(+i[x]||0)*g/100}return t}
+// Gericht als normaler Listeneintrag (Werte je 100 g, eine Portion = Gesamtmenge / Portionen)
+function dishFood(d){const t=dishSum(d),q=t.g?100/t.g:0;return[d.name,t.k*q,t.p*q,t.c*q,t.f*q,+(t.g/(+d.serv||1)).toFixed(1),"Portion",DISH,(d.items||[]).map(i=>i.name).join(" "),d.id]}
+const DISH="Meine Gerichte";
 
 /* ---------- Abgeleitete Daten ---------- */
 const profile=()=>get("profile");
@@ -492,12 +500,12 @@ function viewFood(){
   html+=`<div class="card">${cardHead("plus","Essen hinzufügen")}<button class="primary wide" data-a="scan-open">${icon("scan")}Barcode scannen</button>`;
   const recent=recentFoods();
   if(recent.length)html+=`<div class="label" style="margin:16px 0 8px">Schnell nochmal</div><div class="chips">${recent.slice(0,6).map((r,i)=>`<button class="chip" data-a="food-re" data-i="${i}">${esc(r.name)} · ${nf(r.kcal,0)}</button>`).join("")}</div>`;
-  const cats=["Alle",...(get("foods").custom.length?["Eigene"]:[]),...Object.keys(FOOD_CATS)];if(!cats.includes(foodCat))foodCat="Alle";
+  const cats=["Alle",DISH,...(get("foods").custom.length?["Eigene"]:[]),...Object.keys(FOOD_CATS)];if(!cats.includes(foodCat))foodCat="Alle";
   html+=`<label class="f" style="margin-top:16px">Lebensmittel oder Mahlzeit suchen<input type="search" data-i="foodq" value="${esc(foodQ)}" placeholder="z. B. Banane, Döner, Brötchen" autocomplete="off" enterkeyhint="search"></label>
    <div class="chips food-cats" role="group" aria-label="Kategorie">${cats.map(c=>`<button class="chip ${c===foodCat?"on":""}" data-a="foodcat" data-c2="${esc(c)}" aria-pressed="${c===foodCat}">${esc(c)}</button>`).join("")}</div>
    <div id="food-db" class="lib-list">${foodList()}</div>
    <p class="muted small" style="margin:8px 0 0">Plus trägt eine Portion ein. Auf den Namen tippen ändert Menge und Mahlzeit. Die Werte sind Durchschnittswerte.</p>
-   <button class="wide" style="margin-top:12px" data-a="food-own">Selbst eintragen</button></div>`;
+   <div class="stack" style="gap:8px;margin-top:12px"><button class="wide" data-a="dish-new">${icon("ernaehrung")}Eigenes Gericht zusammenstellen</button><button class="ghost wide" data-a="food-own">Selbst eintragen</button></div></div>`;
   html+=`<div class="card">${cardHead("ernaehrung","Mahlzeiten")}`;
   if(!fd.items.length)html+=`<div class="empty">Für diesen Tag ist noch nichts eingetragen.</div>`;
   for(const m of MEALS){const its=fd.items.filter(i=>i.meal===m);if(!its.length)continue;const k=its.reduce((a,i)=>a+(+i.kcal||0),0);
@@ -509,7 +517,7 @@ function viewFood(){
   return html+`</div>`;
 }
 // Eigene und gescannte Produkte zuerst, dann die eingebaute Liste (foods.js)
-function allFoods(){return[...get("foods").custom.map(f=>[f.name,+f.kcal||0,+f.p||0,+f.c||0,+f.f||0,+f.por||100,"Portion","Eigene",f.code||""]),...FOOD_DB]}
+function allFoods(){const fd=get("foods");return[...fd.dishes.map(dishFood),...fd.custom.map(f=>[f.name,+f.kcal||0,+f.p||0,+f.c||0,+f.f||0,+f.por||100,"Portion","Eigene",f.code||""]),...FOOD_DB]}
 function findFood(n){n=norm(n);return allFoods().find(f=>norm(f[0])===n)}
 // Suche ohne Rücksicht auf Umlaute: „doener“, „doner“ und „Döner“ treffen alle
 const fold=s=>norm(s).replace(/ß/g,"ss").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/([aou])e/g,"$1");
@@ -517,6 +525,7 @@ function foodList(){
   const q=fold(foodQ).split(/\s+/).filter(Boolean);let l=allFoods().map((f,i)=>({f,i}));
   if(q.length)l=l.filter(x=>{const t=fold(x.f[0]+" "+x.f[8]);return q.every(w=>t.includes(w))}).map(x=>{const n=fold(x.f[0]);x.s=n.startsWith(q[0])?0:n.includes(q[0])?1:2;return x}).sort((a,b)=>a.s-b.s);
   else if(foodCat!=="Alle")l=l.filter(x=>x.f[7]===foodCat);
+  if(!l.length&&!q.length&&foodCat===DISH)return`<div class="empty">Noch kein eigenes Gericht. Stell unten eins zusammen.</div>`;
   if(!l.length)return`<div class="empty">Nichts gefunden. Scanne den Barcode oder trag es selbst ein.</div>`;
   return`<ul class="list">${l.map(({f,i})=>`<li><button class="food-row grow" data-a="food-open" data-i="${i}"><b>${esc(f[0])}</b><span class="muted small">${porText(f)} · ${nf(f[1]*f[5]/100,0)} kcal</span></button><button class="icon" data-a="food-one" data-i="${i}" aria-label="${esc(f[0])}: eine Portion eintragen">${icon("plus")}</button></li>`).join("")}</ul>`;
 }
@@ -738,6 +747,11 @@ const actions={
   "food-x":el=>{$("#s-g").value=String(+(sheetFood.f[5]*+el.dataset.x).toFixed(1)).replace(".",",");sheetCalc()},
   "food-forget":()=>{const n=norm(sheetFood.f[0]);closeSheet();update("foods",d=>{d.custom=d.custom.filter(c=>norm(c.name)!==n)});toast("Aus deiner Liste entfernt.")},
   "food-own":()=>openOwn(),
+  "dish-new":()=>openDish(),
+  "dish-edit":()=>openDish(get("foods").dishes.find(d=>d.id===sheetFood.f[9])),
+  "dish-del":()=>{const id=dish.id;closeSheet();update("foods",d=>{d.dishes=d.dishes.filter(x=>x.id!==id)});toast("Gericht gelöscht.")},
+  "dish-add":el=>dishAdd(allFoods()[+el.dataset.i]),
+  "dish-rm":el=>{dish.items.splice(+el.dataset.n,1);dishDraw()},
   "scan-open":()=>openScan(),
   "scan-torch":el=>toggleTorch(el),
   "scan-photo":()=>{stopScan();$("#scan-box").hidden=true;scanMsg("Wähle ein Foto, auf dem der Barcode gut zu sehen ist.");$("#scan-file").click()},
@@ -764,9 +778,12 @@ function syncSessionInputs(){if(!active)return;document.querySelectorAll('[data-
 function arm(el){el.dataset.armed="1";el._t=el.innerHTML;el.textContent=el.dataset.confirm;el.classList.add("armed");buzz(15);setTimeout(()=>{if(el.isConnected&&el.dataset.armed){delete el.dataset.armed;el.innerHTML=el._t;el.classList.remove("armed")}},3500)}
 document.addEventListener("click",e=>{
   if(e.target.id==="celebrate"){e.target.hidden=true;return}
-  if(e.target.id==="sheet"){closeSheet();return}
+  if(e.target.id==="sheet"){if(!$("#d-items"))closeSheet();return} // Baukasten nicht aus Versehen schließen
   const el=e.target.closest("[data-a]");if(!el)return;e.preventDefault();if(el.dataset.confirm&&!el.dataset.armed){arm(el);return}actions[el.dataset.a]?.(el,e)});
-document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(!$("#celebrate").hidden)$("#celebrate").hidden=true;else if(!$("#sheet").hidden)closeSheet()});
+document.addEventListener("keydown",e=>{
+  // Im Gerichte-Baukasten speichert Enter nicht, in der Suche nimmt es den ersten Treffer
+  if(e.key==="Enter"&&e.target.matches?.('[data-f="dish"] input')){e.preventDefault();if(e.target.id==="d-q")$("#d-res [data-a]")?.click();else e.target.blur();return}
+  if(e.key!=="Escape")return;if(!$("#celebrate").hidden)$("#celebrate").hidden=true;else if(!$("#sheet").hidden)closeSheet()});
 
 const changes={
   set:el=>{const s=active?.exercises[+el.dataset.ex]?.sets[+el.dataset.set];if(s){s[el.dataset.k]=el.value.trim();saveActive()}},
@@ -792,6 +809,9 @@ document.addEventListener("input",e=>{const el=e.target;
   if(el.dataset.i==="plates")$("#pl-out").innerHTML=platesOut(num($("#pl-t").value),num($("#pl-b").value));
   if(el.dataset.i==="foodq"){foodQ=el.value;const l=$("#food-db");l.innerHTML=foodList();l.scrollTop=0;return}
   if(el.id==="s-g")sheetCalc();
+  if(el.id==="d-q")$("#d-res").innerHTML=dishResults();
+  if(el.dataset.i==="dish-g"){dish.items[+el.dataset.n].g=num(el.value)||0;dishTotals()}
+  if(el.id==="d-serv")dishTotals();
 });
 const forms={
   "weight-quick":()=>{const kg=num($("#wq").value);if(!kg||kg<20||kg>400){toast("Gib ein Gewicht zwischen 20 und 400 kg ein.");return}addWeight(iso(),kg)},
@@ -800,6 +820,15 @@ const forms={
   "ex-add":()=>{const n=$("#new-ex").value.trim();if(!n)return;syncSessionInputs();active.exercises.push(mkEx(n,null));saveActive();render()},
   "food-sheet":()=>{const{f,save}=sheetFood,g=num($("#s-g").value);if(!g||g<=0||g>5000){toast("Gib eine Menge zwischen 1 und 5000 ein.");return}
     const meal=$("#s-meal").value;if(save)saveCustom({...save,por:g});closeSheet();addFood(f,g,meal)},
+  dish:e=>{
+    const name=$("#d-name").value.trim(),serv=num($("#d-serv").value)||1;
+    if(!dish.items.length){toast("Füge mindestens eine Zutat hinzu.");return}
+    if(!name){toast("Gib dem Gericht einen Namen.");$("#d-name").focus();return}
+    if(dish.items.some(i=>!(i.g>0&&i.g<=5000))){toast("Jede Zutat braucht eine Menge zwischen 1 und 5000.");return}
+    if(serv<=0||serv>50){toast("Portionen: 1 bis 50.");return}
+    const d={id:dish.id||uid(),name,serv,items:dish.items},log=e?.submitter?.value==="log";closeSheet();foodQ="";
+    update("foods",x=>{const i=x.dishes.findIndex(y=>y.id===d.id);if(i<0)x.dishes.unshift(d);else x.dishes[i]=d});
+    if(log){const f=dishFood(d);addFood(f,f[5],defaultMeal())}else toast("„"+name+"“ gespeichert.")},
   "food-own":()=>{const name=$("#o-name").value.trim(),g=num($("#o-g").value)||100,v=["k","p","c","f"].map(k=>num($("#o-"+k).value));
     if(!name||v[0]==null){toast("Name und Kalorien sind nötig.");return}
     if(v.some(x=>x<0)||v[0]>950||g<=0||g>5000){toast("Bitte prüfe die Werte: Sie gelten je 100 g.");return}
@@ -825,7 +854,7 @@ function openSecret(){
 let logoTaps=[];
 document.addEventListener("pointerdown",e=>{if(!e.target.closest(".brand h1")||!$("#celebrate").hidden)return;const now=Date.now();logoTaps=logoTaps.filter(t=>now-t<3000);logoTaps.push(now);if(logoTaps.length>=5){logoTaps=[];buzz(30);openSecret()}});
 function addWeight(date,kg){update("body",b=>{b.weights=b.weights.filter(w=>w.date!==date);b.weights.push({date,kg});b.weights.sort((a,c)=>a.date<c.date?-1:1)});toast("Gewicht gespeichert.");checkBadges()}
-document.addEventListener("submit",e=>{const f=e.target.closest("[data-f]");if(!f)return;e.preventDefault();forms[f.dataset.f]?.()});
+document.addEventListener("submit",e=>{const f=e.target.closest("[data-f]");if(!f)return;e.preventDefault();forms[f.dataset.f]?.(e)});
 
 /* ---------- Eingabe-Blatt: Menge, eigenes Lebensmittel, Scanner ---------- */
 let sheetFood=null,ownCode="",sheetBack=null,scan=null,lookupNo=0;
@@ -843,6 +872,7 @@ function openFood(f,save=null){
    <div class="fields" style="grid-template-columns:1fr 1fr"><label class="f">Menge (${u})<input id="s-g" inputmode="decimal" value="${String(f[5]).replace(".",",")}"></label>${mealSel("s-meal")}</div>
    <div id="s-out" class="kpis" aria-live="polite"></div>
    <button class="primary wide">${icon("plus")}Eintragen</button>
+   ${f[9]?`<p class="muted small" style="margin:0">${esc(get("foods").dishes.find(d=>d.id===f[9])?.items.map(i=>`${nf(i.g,0)} ${i.u||"g"} ${i.name}`).join(", ")||"")}</p><button type="button" class="wide" data-a="dish-edit">Zutaten ändern</button>`:""}
    ${own?`<button type="button" class="ghost danger wide" data-a="food-forget" data-confirm="Wirklich entfernen?">Aus „Eigene“ entfernen</button>`:""}</form>`);
   sheetCalc();
 }
@@ -860,6 +890,34 @@ function openOwn(pre={}){
    <label class="f">Gegessen (g)<input id="o-g" inputmode="decimal" placeholder="100" value="${val(pre.por)}"></label>${mealSel("o-meal")}</div>
    <label class="row small muted" style="gap:10px;flex-wrap:nowrap;min-height:44px"><input id="o-save" type="checkbox" checked> ${ownCode?"Merken und beim nächsten Scan erkennen":"In „Eigene“ merken"}</label>
    <button class="primary wide">${icon("plus")}Eintragen</button></form>`);
+}
+
+/* Gerichte-Baukasten */
+let dish=null;
+function openDish(d){
+  dish=d?structuredClone(d):{id:null,name:"",serv:1,items:[]};
+  openSheet(`${sheetHead(d?"Gericht ändern":"Eigenes Gericht")}<form data-f="dish" class="stack" style="gap:12px" autocomplete="off">
+   <div class="fields" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><label class="f">Name<input id="d-name" maxlength="60" value="${esc(dish.name)}" placeholder="z. B. Mein Müsli"></label><label class="f">Portionen<input id="d-serv" inputmode="decimal" value="${esc(String(dish.serv||1).replace(".",","))}"></label></div>
+   <label class="f">Zutat suchen<input id="d-q" type="search" placeholder="z. B. Haferflocken" enterkeyhint="done"></label>
+   <div id="d-res"></div><ul id="d-items" class="list"></ul>
+   <div><div class="label" id="d-lab" style="margin-bottom:6px"></div><div id="d-sum" class="kpis"></div></div>
+   <button class="primary wide" value="log">${icon("check")}Speichern und eintragen</button><button class="wide" value="save">Nur speichern</button>
+   ${dish.id?`<button type="button" class="ghost danger wide" data-a="dish-del" data-confirm="Wirklich löschen?">Gericht löschen</button>`:""}</form>`);
+  dishDraw();
+}
+function dishResults(){
+  const q=fold($("#d-q").value).split(/\s+/).filter(Boolean);if(!q.length)return"";
+  const l=allFoods().map((f,i)=>({f,i})).filter(({f})=>f[7]!==DISH&&q.every(w=>fold(f[0]+" "+f[8]).includes(w))).map(x=>{const n=fold(x.f[0]);x.s=n.startsWith(q[0])?0:n.includes(q[0])?1:2;return x}).sort((a,b)=>a.s-b.s).slice(0,6);
+  return l.length?`<div class="chips">${l.map(({f,i})=>`<button type="button" class="chip" data-a="dish-add" data-i="${i}">${icon("plus")}${esc(f[0])}</button>`).join("")}</div>`:`<p class="muted small" style="margin:0">Nicht gefunden. Scanne das Produkt zuerst oder trag es selbst ein, dann steht es hier zur Auswahl.</p>`;
+}
+function dishAdd(f){if(!f)return;buzz(10);dish.items.push(toIng(f,f[5]));const q=$("#d-q");q.value="";$("#d-res").innerHTML="";dishDraw();q.focus()}
+function dishDraw(){
+  $("#d-items").innerHTML=dish.items.length?dish.items.map((i,n)=>`<li><span class="grow">${esc(i.name)}</span><input class="dish-g" data-i="dish-g" data-n="${n}" inputmode="decimal" value="${esc(String(i.g).replace(".",","))}" aria-label="Menge ${esc(i.name)}"><span class="muted small">${esc(i.u||"g")}</span><button type="button" class="ghost icon" data-a="dish-rm" data-n="${n}" aria-label="${esc(i.name)} entfernen">${icon("x")}</button></li>`).join(""):`<li class="muted small">Noch keine Zutaten.</li>`;
+  dishTotals();
+}
+function dishTotals(){
+  const t=dishSum(dish),s=num($("#d-serv").value)||1;$("#d-lab").textContent=`Eine Portion (${nf(t.g/s,0)} g)`;
+  $("#d-sum").innerHTML=[["kcal",t.k,""],["Eiweiß",t.p," g"],["KH",t.c," g"],["Fett",t.f," g"]].map(([l,x,u])=>`<div class="kpi"><span class="label">${l}</span><span class="mid">${nf(x/s,0)}<small>${u}</small></span></div>`).join("");
 }
 
 function scanMsg(t,bad){const m=$("#scan-msg");if(m){m.textContent=t;m.style.color=bad?"var(--danger)":""}}

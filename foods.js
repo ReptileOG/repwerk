@@ -169,6 +169,13 @@ const FOOD_CATS={
 ["Feta",265,15,1.5,22,50,"Portion","schafskaese hirtenkaese"],["Mozzarella",245,18,1.5,18.5,125,"Kugel","kaese"],["Mozzarella light",160,19,1,9,125,"Kugel","kaese"],
 ["Parmesan",400,35,0,29,10,"Esslöffel","kaese"],["Frischkäse",250,6,4,23.5,30,"Portion",""],["Butter",741,0.7,0.6,82,10,"Portion",""],["Sahne",300,2.4,3.3,31,30,"Schuss","schlagsahne"]
 ],
+"Müsli & Toppings":[
+["Rosinen",300,3,70,0.5,20,"Esslöffel","trockenfruechte"],["Ahornsirup",265,0,67,0,15,"Esslöffel","maple syrup sirup"],["Schokostreusel",470,5.5,65,20.5,10,"Esslöffel","schoko raspeln hagelslag"],
+["Früchtemüsli",350,9.5,62,6,60,"Portion","muesli mischung"],["Knuspermüsli",440,9,63,16,60,"Portion","granola crunchy muesli"],["Cornflakes",378,7,84,0.9,40,"Portion","fruehstueck cerealien"],
+["Chiasamen",440,18,5,31,10,"Esslöffel","samen"],["Leinsamen",480,20,5,38,10,"Esslöffel","samen"],["Sonnenblumenkerne",590,22,12,50,15,"Esslöffel","samen"],["Kürbiskerne",565,30,9,46,15,"Esslöffel","samen"],
+["Kokosraspeln",650,6.5,7,63,10,"Esslöffel","kokosnuss"],["Datteln (getrocknet)",285,2.2,67,0.4,10,"Stück","trockenfruechte"],["Cranberrys (getrocknet)",325,0.3,78,1.1,15,"Esslöffel","trockenfruechte"],
+["Kakaopulver (ungesüßt)",350,20,12,21.5,5,"Teelöffel","backkakao"],["Agavendicksaft",300,0,75,0,15,"Esslöffel","sirup"],["Apfelmus",70,0.3,16,0.2,100,"Portion","apfelmark"]
+],
 "Nüsse & Extras":[
 ["Mandeln",579,21,22,50,30,"Handvoll","nuesse"],["Walnüsse",670,15,11,63,30,"Handvoll","nuesse"],["Haselnüsse",640,14,11,61,30,"Handvoll","nuesse"],["Cashews",575,18,30,43,30,"Handvoll","nuesse"],
 ["Erdnüsse",590,26,12,48.5,30,"Handvoll","nuesse"],["Studentenfutter",480,13,36,31,40,"Handvoll","nuesse rosinen"],["Erdnussbutter",588,25,20,50,20,"Esslöffel","peanut"],
