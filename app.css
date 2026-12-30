@@ -293,7 +293,9 @@ details.wk summary::-webkit-details-marker{display:none}
 .stepper b{font-size:1.3rem;color:var(--fg)}
 .days7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .days7 .chip{padding:0;border-radius:var(--r-sm)}
-.wd{font-family:var(--display);font-weight:700;font-size:1.1rem;color:var(--primary-text);width:26px;flex:none}
+.wd{font-family:var(--display);font-weight:700;font-size:1.1rem;color:var(--primary-text);width:40px;flex:none;line-height:1.1}
+.wd small{display:block;font-family:var(--body,inherit);font-weight:600;font-size:.72rem;color:var(--muted);margin-top:2px}
+.mg.ok{background:var(--success);color:#0F172A}
 .chips .ic{width:16px;height:16px}
 .shop-list .shop-tick{flex-direction:row;justify-content:flex-start;align-items:center;gap:12px;line-height:1.35}
 .tick{width:26px;height:26px;border-radius:8px;border:2px solid var(--line-strong);display:grid;place-items:center;flex:none}
@@ -302,6 +304,11 @@ details.wk summary::-webkit-details-marker{display:none}
 .shop-list .in .shop-tick{opacity:.65}
 .shop-list li{padding:4px 0}
 .price{padding:0 4px;white-space:nowrap}
+.meal-plan .now{background:var(--surface-2);border-radius:var(--r-sm);margin:0 -8px;padding:4px 8px}
+.meal-plan .in .food-row{opacity:.65}
+#food-shop{margin-top:12px;border-top:1px solid var(--line)}
+#food-shop summary{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px;cursor:pointer;list-style:none}
+#food-shop summary::-webkit-details-marker{display:none}
 #shop-setup summary{list-style:none}
 #shop-setup summary::-webkit-details-marker{display:none}
 .steps{margin:0 0 16px;padding-left:20px;display:flex;flex-direction:column;gap:6px}

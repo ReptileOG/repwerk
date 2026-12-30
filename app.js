@@ -500,6 +500,7 @@ function viewFood(){
   let html=head("ernaehrung","Kalorientracker",esc(label),`<div class="row"><button class="icon" data-a="fday" data-n="-1" aria-label="Vorheriger Tag">‹</button>${d!==today?`<button data-a="fday" data-n="0">Heute</button>`:""}<button class="icon" data-a="fday" data-n="1" aria-label="Nächster Tag" ${d>=today?"disabled":""}>›</button></div>`)+`<div class="grid">`;
   html+=`<div class="card">${cardHead("zap","Bilanz",`<span class="muted small">Ziel ${nf(t.kcal,0)} kcal</span>`)}<div class="ring-wrap">${ring(tot.kcal,t.kcal)}<div class="macros">${macroRow("Eiweiß",tot.p,t.protein,"p")}${macroRow("Kohlenhydrate",tot.c,t.carbs,"c")}${macroRow("Fett",tot.f,t.fat,"f")}</div></div>
   <div style="margin-top:18px"><div class="row between small" style="margin-bottom:6px"><b class="row" style="gap:6px">${icon("droplet")}Wasser</b><span class="muted"><span class="num">${nf(fd.water/1000,2)}</span> / ${nf(t.water/1000,1)} l</span></div>${bar(fd.water/t.water*100,fd.water>=t.water?"good":"water")}<div class="row" style="margin-top:10px"><button class="sm" data-a="water" data-ml="250" data-d="${d}">+ 250 ml</button><button class="sm" data-a="water" data-ml="500" data-d="${d}">+ 500 ml</button><button class="ghost sm" data-a="water" data-ml="-250" data-d="${d}">− 250</button></div></div></div>`;
+  const sp=shopState();if(sp.plan)html+=foodPlan(sp);
   html+=`<div class="card">${cardHead("plus","Essen hinzufügen")}<button class="primary wide" data-a="scan-open">${icon("scan")}Barcode scannen</button>`;
   const recent=recentFoods();
   if(recent.length)html+=`<div class="label" style="margin:16px 0 8px">Schnell nochmal</div><div class="chips">${recent.slice(0,6).map((r,i)=>`<button class="chip" data-a="food-re" data-i="${i}">${esc(r.name)} · ${nf(r.kcal,0)}</button>`).join("")}</div>`;
@@ -514,10 +515,19 @@ function viewFood(){
   for(const m of MEALS){const its=fd.items.filter(i=>i.meal===m);if(!its.length)continue;const k=its.reduce((a,i)=>a+(+i.kcal||0),0);
     html+=`<div class="meal"><h4><span>${icon(MEAL_IC[m])}${m}</span><span class="num">${nf(k,0)} kcal</span></h4><ul class="list">${its.map(i=>`<li><span class="grow">${esc(i.name)}${i.g?` <span class="muted small">${nf(i.g,0)} g</span>`:""}<br><span class="muted small">E ${nf(i.p,0)} · KH ${nf(i.c,0)} · F ${nf(i.f,0)}</span></span><span class="num">${nf(i.kcal,0)}</span><button class="ghost icon" data-a="food-del" data-id="${i.id}" aria-label="${esc(i.name)} entfernen">${icon("x")}</button></li>`).join("")}</ul></div>`}
   html+=`</div>`;
+  if(!sp.plan)html+=`<div class="card">${cardHead("calendar","Essensplan")}<p class="muted" style="margin:0 0 12px">Plane deine Woche im Einkaufsplaner. Die Gerichte stehen dann hier zum Abhaken.</p><button class="wide" data-a="go" data-to="einkauf">Woche planen</button></div>`;
   const days=[];for(let i=6;i>=0;i--){const dd=addDays(d,-i);days.push({label:WD[parseISO(dd).getDay()],tip:fdate(dd,{weekday:"short",day:"2-digit",month:"2-digit"}),v:dayTotals(dd).kcal,dim:dd>today})}
   const avg=days.filter(x=>x.v>0);
   html+=`<div class="card">${cardHead("fortschritt","Letzte 7 Tage",`<span class="muted small">Ø ${avg.length?nf(avg.reduce((a,x)=>a+x.v,0)/avg.length,0):"–"} kcal</span>`)}${barChart(days,{target:t.kcal,unit:"kcal",label:"Kalorien der letzten 7 Tage"})}<p class="muted small" style="margin:6px 0 0">Antippen zeigt den Wert. Gestrichelt: dein Tagesziel, rot: mehr als 5 % drüber.</p></div>`;
   return html+`</div>`;
+}
+// Wochenplan aus dem Einkaufsplaner: Abhaken trägt eine Portion in den Kalorientracker ein
+function foodPlan(s){
+  const t=iso(),n=s.plan.filter(planEaten).length,over=s.plan.every(x=>x.d<t),l=shopList(s);
+  return`<div class="card">${cardHead("calendar","Essensplan",`<span class="muted small">${n} von ${s.plan.length} gegessen</span>`)}
+   <ul class="list shop-list meal-plan">${s.plan.map((x,i)=>{const r=RECIPE[x.id],on=planEaten(x);return`<li class="${on?"in":""} ${x.d===t?"now":""}">${wdCell(x)}<button class="food-row grow" data-a="shop-recipe" data-i="${i}"><b>${esc(r.name)}</b><span class="muted small">${x.d===t?"Heute · ":""}${nf(r.nut.kcal,0)} kcal · ${nf(r.nut.p,0)} g Eiweiß · ${r.min} Min.</span></button><button class="ghost icon" data-a="plan-eat" data-i="${i}" aria-pressed="${on}" aria-label="${esc(r.name)} gegessen"><span class="tick">${on?icon("check"):""}</span></button></li>`}).join("")}</ul>
+   <p class="muted small" style="margin:8px 0 0">${over?"Dieser Plan ist vorbei.":"Abhaken trägt eine Portion ein. Auf den Namen tippen zeigt Zutaten und Rezept."}</p>${over?`<button class="primary wide" style="margin-top:12px" data-a="go" data-to="einkauf">Neue Woche planen</button>`:""}
+   <details id="food-shop" ${foodShop?"open":""}><summary><span class="row" style="gap:8px">${icon("einkauf")}<b>Einkaufsliste</b></span><span class="muted small">${l.done} von ${l.n} im Wagen</span></summary>${l.html}</details></div>`;
 }
 // Eigene und gescannte Produkte zuerst, dann die eingebaute Liste (foods.js)
 function allFoods(){const fd=get("foods");return[...fd.dishes.map(dishFood),...fd.custom.map(f=>[f.name,+f.kcal||0,+f.p||0,+f.c||0,+f.f||0,+f.por||100,"Portion","Eigene",f.code||""]),...FOOD_DB]}
@@ -631,9 +641,16 @@ function viewProfile(){
 /* ---------- Einkaufsplaner (Daten und Planung in shop.js) ---------- */
 const WANTS=[["protein","Viel Eiweiß"],["sweet","Süß & gesund"],["fast","Schnell (bis 20 Min.)"],["veg","Vegetarisch"],["vegan","Vegan"]];
 const WEEK=[1,2,3,4,5,6,0];
-let shopSetup=false;
+let shopSetup=false,foodShop=false;
 const euro=x=>Number(x).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
-function shopState(){const s=get("shop");if(!STORES[s.store])s.store="lidl";s.people=clamp(Math.round(+s.people)||1,1,12);s.budget=clamp(+s.budget||0,1,2000);s.days=WEEK.filter(d=>s.days.includes(d));if(s.plan)s.plan=s.plan.filter(x=>RECIPE[x.id]);if(s.plan&&!s.plan.length)s.plan=null;return s}
+function shopState(){const s=get("shop");if(!STORES[s.store])s.store="lidl";s.people=clamp(Math.round(+s.people)||1,1,12);s.budget=clamp(+s.budget||0,1,2000);s.days=WEEK.filter(d=>s.days.includes(d));fixPlan();s.plan=get("shop").plan;return s}
+// Jedes geplante Gericht hat ein Datum (d) und eine Kennung (pid). Ältere Pläne kannten nur den Wochentag.
+function fixPlan(){const p=docs.shop?.plan;if(!p||p.length&&p.every(x=>RECIPE[x.id]&&x.d&&x.pid))return;
+  const l=p.filter(x=>RECIPE[x.id]).map(x=>({...x,d:x.d||nextDay(x.wd),pid:x.pid||uid()})).sort((a,b)=>a.d<b.d?-1:1);put("shop",{...docs.shop,plan:l.length?l:null})}
+const nextDay=(wd,from=iso())=>addDays(from,(wd-parseISO(from).getDay()+7)%7);
+const planEaten=x=>!!x.log&&foodDay(x.log).items.some(i=>i.pid===x.pid);
+const planDay=d=>{const t=iso();return d===t?"Heute":d===addDays(t,1)?"Morgen":d===addDays(t,-1)?"Gestern":fdate(d,{weekday:"long",day:"numeric",month:"long"})};
+const wdCell=x=>`<span class="wd">${WD[x.wd]}<small>${fdate(x.d)}</small></span>`;
 const ownPrice=(s,k)=>{const v=s.prices[s.store]?.[k];return v>=0?+v:null};
 const priceFn=s=>k=>ownPrice(s,k)??Math.round(INGR[k][4]*STORES[s.store][1]*100)/100;
 const haveFn=s=>k=>s.have[k]??INGR[k][6].includes("p");
@@ -658,25 +675,30 @@ function shopForm(s){
    <p class="muted small" style="margin:8px 0 16px">Kein Allergie-Filter: Bei Allergien prüfe immer die Packung.</p>
    <button class="primary wide" data-a="shop-plan">${icon("zap")}${s.plan?"Neu planen":"Woche planen"}</button>`;
 }
+// Einkaufsliste zum Abhaken, für „Einkauf“ und „Ernährung“
+function shopList(s){
+  const price=priceFn(s),have=haveFn(s),m=Planner.need(s.plan.map(x=>x.id),s.people),keys=Object.keys(m),buy=keys.filter(k=>!have(k)),home=keys.filter(have);
+  const cats=[...new Set(Object.values(INGR).map(i=>i[1]))];let html="";
+  for(const c of cats){const ks=buy.filter(k=>INGR[k][1]===c);if(!ks.length)continue;
+    html+=`<div class="label" style="margin:12px 0 2px">${esc(c)}</div><ul class="list shop-list">${ks.map(k=>{const n=Planner.packs(k,m[k]),on=!!s.cart[k],own=ownPrice(s,k)!=null;return`<li class="${on?"in":""}"><button class="food-row grow shop-tick" data-a="shop-cart" data-k="${k}" aria-pressed="${on}"><span class="tick">${on?icon("check"):""}</span><span><b>${esc(INGR[k][0])}</b><br><span class="muted small">${packText(k,n)}${INGR[k][2]===1?"":` · brauchst ${amount(k,m[k])}`}</span></span></button><button class="ghost sm price" data-a="shop-price" data-k="${k}" aria-label="${esc(INGR[k][0])}: ${euro(n*price(k))}, Preis ändern">${own?"":"ca. "}${euro(n*price(k))}</button></li>`}).join("")}</ul>`}
+  if(!buy.length)html+=`<div class="empty">Du hast alles daheim.</div>`;
+  if(home.length)html+=`<div class="label" style="margin:16px 0 8px">Hast du wahrscheinlich daheim</div><div class="chips">${home.map(k=>`<button class="chip" data-a="shop-have" data-k="${k}" data-v="0" aria-label="${esc(INGR[k][0])} auf die Einkaufsliste">${icon("plus")}${esc(INGR[k][0])}</button>`).join("")}</div><p class="muted small" style="margin:8px 0 0">Fehlt etwas davon? Antippen setzt es auf die Liste.</p>`;
+  return{html,n:buy.length,done:buy.filter(k=>s.cart[k]).length};
+}
 function viewShop(){
   const s=shopState();
   let html=head("einkauf","Einkaufsplaner",s.plan?"Deine Woche":"Woche planen")+`<div class="grid">`;
   if(!s.plan)return html+`<div class="card span">${cardHead("einkauf","Dein Einkauf")}${shopForm(s)}</div></div>`;
-  const price=priceFn(s),have=haveFn(s),total=planTotal(s),left=s.budget-total,por=s.plan.length*s.people;
+  const total=planTotal(s),left=s.budget-total,por=s.plan.length*s.people;
   const stale=s.planKey!==shopKey(s);
   html+=`<div class="card">${cardHead("target","Budget",`<span class="muted small">${esc(STORES[s.store][0])}</span>`)}
    <div class="row between" style="align-items:flex-end;margin-bottom:10px"><span class="big">${euro(total)}</span><span class="muted">von ${euro(s.budget)}</span></div>${bar(total/s.budget*100,left<-.004?"over":"good")}
    <p class="small" style="margin:10px 0 0">${left<-.004?`<b style="color:var(--danger)">${euro(-left)} über deinem Budget.</b> Tausche ein teures Gericht oder nimm weniger Kochtage.`:`Noch ${euro(left)} übrig.`} Das sind ${euro(total/por)} pro Portion.</p>
    <p class="muted small" style="margin:8px 0 0">Geschätzte Preise für ganze Packungen. Reste bleiben dir für später. Tippe in der Liste auf einen Preis, um den echten einzutragen.</p></div>`;
   html+=`<div class="card">${cardHead("calendar","Wochenplan",`<button class="ghost sm" data-a="shop-plan">Neu mischen</button>`)}${stale?`<p class="small" style="margin:0 0 8px;color:var(--primary-text)" role="status"><b>Du hast deine Kriterien geändert.</b> Tippe auf „Neu mischen“, damit sie gelten.</p>`:""}
-   <ul class="list">${s.plan.map((x,i)=>{const r=RECIPE[x.id];return`<li><span class="wd">${WD[x.wd]}</span><button class="food-row grow" data-a="shop-recipe" data-i="${i}"><b>${esc(r.name)}</b><span class="muted small">${recipeMeta(r,s)}</span><span class="row" style="gap:4px">${recipeTags(r)}</span></button><button class="icon" data-a="shop-swap" data-i="${i}" aria-label="${esc(r.name)} tauschen">${icon("swap")}</button></li>`}).join("")}</ul></div>`;
-  const m=Planner.need(s.plan.map(x=>x.id),s.people),keys=Object.keys(m),buy=keys.filter(k=>!have(k)),home=keys.filter(have);
-  const cats=[...new Set(Object.values(INGR).map(i=>i[1]))],inCart=buy.filter(k=>s.cart[k]).length;
-  html+=`<div class="card">${cardHead("einkauf","Einkaufsliste",`<span class="muted small">${inCart} von ${buy.length} im Wagen</span>`)}`;
-  for(const c of cats){const ks=buy.filter(k=>INGR[k][1]===c);if(!ks.length)continue;
-    html+=`<div class="label" style="margin:12px 0 2px">${esc(c)}</div><ul class="list shop-list">${ks.map(k=>{const n=Planner.packs(k,m[k]),on=!!s.cart[k],own=ownPrice(s,k)!=null;return`<li class="${on?"in":""}"><button class="food-row grow shop-tick" data-a="shop-cart" data-k="${k}" aria-pressed="${on}"><span class="tick">${on?icon("check"):""}</span><span><b>${esc(INGR[k][0])}</b><br><span class="muted small">${packText(k,n)}${INGR[k][2]===1?"":` · brauchst ${amount(k,m[k])}`}</span></span></button><button class="ghost sm price" data-a="shop-price" data-k="${k}" aria-label="${esc(INGR[k][0])}: ${euro(n*price(k))}, Preis ändern">${own?"":"ca. "}${euro(n*price(k))}</button></li>`}).join("")}</ul>`}
-  if(!buy.length)html+=`<div class="empty">Du hast alles daheim.</div>`;
-  if(home.length)html+=`<div class="label" style="margin:16px 0 8px">Hast du wahrscheinlich daheim</div><div class="chips">${home.map(k=>`<button class="chip" data-a="shop-have" data-k="${k}" data-v="0" aria-label="${esc(INGR[k][0])} auf die Einkaufsliste">${icon("plus")}${esc(INGR[k][0])}</button>`).join("")}</div><p class="muted small" style="margin:8px 0 0">Fehlt etwas davon? Antippen setzt es auf die Liste.</p>`;
+   <ul class="list">${s.plan.map((x,i)=>{const r=RECIPE[x.id];return`<li>${wdCell(x)}<button class="food-row grow" data-a="shop-recipe" data-i="${i}"><b>${esc(r.name)}</b><span class="muted small">${recipeMeta(r,s)}</span><span class="row" style="gap:4px">${planEaten(x)?`<span class="mg ok">gegessen</span>`:""}${recipeTags(r)}</span></button><button class="icon" data-a="shop-swap" data-i="${i}" aria-label="${esc(r.name)} tauschen">${icon("swap")}</button></li>`}).join("")}</ul></div>`;
+  const list=shopList(s);
+  html+=`<div class="card">${cardHead("einkauf","Einkaufsliste",`<span class="muted small">${list.done} von ${list.n} im Wagen</span>`)}${list.html}`;
   html+=`<div class="stack" style="gap:8px;margin-top:16px"><button class="wide" data-a="shop-share">${icon("upload")}Liste teilen</button><button class="ghost wide" data-a="shop-reset" data-confirm="Haken und „daheim“ zurücksetzen?">Liste zurücksetzen</button></div></div>`;
   html+=`<details class="card" id="shop-setup" ${shopSetup?"open":""}><summary class="card-title" style="cursor:pointer;min-height:44px"><span class="chip-ic">${icon("tools")}</span><h3>Kriterien ändern</h3></summary>${shopForm(s)}</details>`;
   return html+`</div>`;
@@ -684,20 +706,23 @@ function viewShop(){
 function shopPlan(){
   const s=shopState();
   if(!s.days.length){toast("Wähle mindestens einen Kochtag.");return}
+  // Ab heute gerechnet. Ist das heutige Gericht schon gegessen, geht es mit morgen los.
+  const from=s.plan?.some(x=>x.d===iso()&&planEaten(x))?addDays(iso(),1):iso(),key=shopKey(s);
+  const days=s.days.map(wd=>({wd,d:nextDay(wd,from)})).sort((a,b)=>a.d<b.d?-1:1);
   const ids=Planner.plan(s,priceFn(s),haveFn(s));
   if(!ids){toast("Dafür habe ich kein passendes Gericht. Nimm ein Kriterium heraus.");return}
   const first=!s.plan;shopSetup=false;buzz(20);
-  update("shop",d=>{d.plan=ids.map((id,i)=>({wd:s.days[i],id}));d.planKey=shopKey(s);d.cart={}});if(first||scrollY>300)scrollTo(0,0);
+  update("shop",d=>{d.plan=ids.map((id,i)=>({...days[i],id,pid:uid()}));d.planKey=key;d.cart={}});if(first||scrollY>300)scrollTo(0,0);
   const t=planTotal(shopState(),ids),dup=new Set(ids).size<ids.length;
   if(t>s.budget+.004)toast(`Das Günstigste, was ich gefunden habe, kostet etwa ${euro(t)}.`);
-  else toast(dup?"Plan steht. Wenig Auswahl, deshalb kommt manches doppelt vor.":"Dein Wochenplan steht.");
+  else toast(dup?"Plan steht. Wenig Auswahl, deshalb kommt manches doppelt vor.":"Dein Wochenplan steht. Du findest ihn auch unter Ernährung.");
 }
 function openRecipe(i){
   const s=shopState(),x=s.plan[i],r=RECIPE[x.id];
-  openSheet(`${sheetHead(r.name)}<p class="muted small" style="margin:0 0 8px">${WD_LONG[x.wd]} · ${recipeMeta(r,s)}</p><div class="row" style="gap:4px">${recipeTags(r)}</div>
+  openSheet(`${sheetHead(r.name)}<p class="muted small" style="margin:0 0 8px">${planDay(x.d)} · ${recipeMeta(r,s)}</p><div class="row" style="gap:4px">${recipeTags(r)}</div>
    <div class="label" style="margin:16px 0 4px">Zutaten für ${s.people} ${s.people===1?"Person":"Personen"}</div><p style="margin:0">${r.ing.map(([k,a])=>INGR[k][6].includes("p")?esc(INGR[k][0]):`${amount(k,a*s.people)} ${esc(INGR[k][0])}`).join(", ")}</p>
    <div class="label" style="margin:16px 0 4px">So geht's</div><ol class="steps">${r.steps.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>
-   <div class="stack" style="gap:8px"><button class="primary wide" data-a="shop-eat" data-id="${r.id}">${icon("check")}Eine Portion als gegessen eintragen</button><button class="wide" data-a="shop-swap" data-i="${i}">${icon("swap")}Anderes Gericht</button></div>`);
+   <div class="stack" style="gap:8px"><button class="primary wide" data-a="plan-eat" data-i="${i}">${planEaten(x)?`${icon("x")}Doch nicht gegessen`:`${icon("check")}Eine Portion als gegessen eintragen`}</button><button class="wide" data-a="shop-swap" data-i="${i}">${icon("swap")}Anderes Gericht</button></div>`);
 }
 function openSwap(i){
   const s=shopState(),ids=s.plan.map(x=>x.id),now=planTotal(s),cur=RECIPE[ids[i]];
@@ -831,7 +856,7 @@ const actions={
   water:el=>{buzz(10);update("f-"+el.dataset.d,d=>{d.water=Math.max(0,(d.water||0)+(+el.dataset.ml))});checkBadges()},
   fday:el=>{const n=+el.dataset.n;foodDate=n===0?iso():addDays(foodDate,n);if(foodDate>iso())foodDate=iso();render()},
   "food-del":el=>update("f-"+foodDate,d=>{d.items=d.items.filter(i=>i.id!==el.dataset.id)}),
-  "food-re":el=>{const r=recentFoods()[+el.dataset.i];if(!r)return;buzz(10);update("f-"+foodDate,d=>{d.items.push({...r,id:uid(),meal:foodDate===iso()?defaultMeal():r.meal})});toast(r.name+" hinzugefügt.");checkBadges()},
+  "food-re":el=>{const r=recentFoods()[+el.dataset.i];if(!r)return;buzz(10);update("f-"+foodDate,d=>{d.items.push({...r,id:uid(),pid:undefined,meal:foodDate===iso()?defaultMeal():r.meal})});toast(r.name+" hinzugefügt.");checkBadges()},
   foodcat:el=>{foodCat=el.dataset.c2;foodQ="";const q=document.querySelector('[data-i="foodq"]');if(q)q.value="";document.querySelectorAll('[data-a="foodcat"]').forEach(b=>{const on=b.dataset.c2===foodCat;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});const l=$("#food-db");l.innerHTML=foodList();l.scrollTop=0},
   "food-one":el=>{const f=allFoods()[+el.dataset.i];if(f)addFood(f,f[5],defaultMeal())},
   "food-open":el=>{const f=allFoods()[+el.dataset.i];if(f)openFood(f)},
@@ -854,13 +879,19 @@ const actions={
   "shop-plan":()=>shopPlan(),
   "shop-recipe":el=>openRecipe(+el.dataset.i),
   "shop-swap":el=>openSwap(+el.dataset.i),
-  "shop-take":el=>{closeSheet();update("shop",d=>{d.plan[+el.dataset.i].id=el.dataset.id});toast(RECIPE[el.dataset.id].name+" ist jetzt im Plan.")},
+  "shop-take":el=>{closeSheet();update("shop",d=>{const x=d.plan[+el.dataset.i];x.id=el.dataset.id;x.pid=uid();delete x.log});toast(RECIPE[el.dataset.id].name+" ist jetzt im Plan.")},
   "shop-cart":el=>{buzz(10);const k=el.dataset.k;update("shop",d=>{if(d.cart[k])delete d.cart[k];else d.cart[k]=true});document.querySelector(`[data-a="shop-cart"][data-k="${k}"]`)?.focus({preventScroll:true})},
   "shop-price":el=>openPrice(el.dataset.k),
   "shop-unprice":el=>{closeSheet();update("shop",d=>{if(d.prices[d.store])delete d.prices[d.store][el.dataset.k]})},
   "shop-have":el=>{closeSheet();update("shop",d=>{d.have[el.dataset.k]=el.dataset.v==="1";delete d.cart[el.dataset.k]});toast(INGR[el.dataset.k][0]+(el.dataset.v==="1"?" hast du daheim.":" steht auf der Liste."))},
   "shop-reset":()=>{update("shop",d=>{d.cart={};d.have={}});toast("Liste zurückgesetzt.")},
-  "shop-eat":el=>{const r=RECIPE[el.dataset.id],n=r.nut,q=100/n.g;closeSheet();foodDate=iso();addFood([r.name,n.kcal*q,n.p*q,n.c*q,n.f*q,Math.round(n.g),"Portion","Einkauf",""],Math.round(n.g),defaultMeal())},
+  "plan-eat":el=>{const i=+el.dataset.i,x=shopState().plan[i],r=RECIPE[x.id],inSheet=!!el.closest("#sheet");buzz(10);if(inSheet)closeSheet();
+    if(planEaten(x)){update("f-"+x.log,d=>{d.items=d.items.filter(y=>y.pid!==x.pid)},false);update("shop",d=>{delete d.plan[i].log});toast(r.name+" wieder ausgetragen.")}
+    else{ // Vergangenes zählt für seinen Tag, Vorgezogenes für heute
+      const t=iso(),day=x.d<t?x.d:t,n=r.nut,z=v=>+v.toFixed(1);
+      update("f-"+day,d=>{d.items.push({id:uid(),pid:x.pid,name:r.name,g:Math.round(n.g),meal:day===t?defaultMeal():r.sweet?MEALS[0]:MEALS[2],kcal:Math.round(n.kcal),p:z(n.p),c:z(n.c),f:z(n.f)})},false);
+      update("shop",d=>{d.plan[i].log=day});toast(`${r.name} für ${day===t?"heute":day===addDays(t,-1)?"gestern":WD_LONG[x.wd]} eingetragen (${nf(n.kcal,0)} kcal).`);checkBadges()}
+    if(!inSheet)document.querySelector(`#main [data-a="plan-eat"][data-i="${i}"]`)?.focus({preventScroll:true})},
   "shop-share":async()=>{const text=shopText();try{if(navigator.share){await navigator.share({title:"Einkaufsliste",text});return}}catch(e){if(e.name==="AbortError")return}
     try{await navigator.clipboard.writeText(text);toast("Liste kopiert.")}catch(e){toast("Teilen klappt in diesem Browser nicht.")}},
   "bw-del":el=>update("body",b=>{b.weights=b.weights.filter(w=>w.date!==el.dataset.d)}),
@@ -1104,7 +1135,7 @@ async function lookup(raw){
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&scan)closeSheet()});
 
-document.addEventListener("toggle",e=>{if(e.target.id==="shop-setup")shopSetup=e.target.open},true);
+document.addEventListener("toggle",e=>{if(e.target.id==="shop-setup")shopSetup=e.target.open;if(e.target.id==="food-shop")foodShop=e.target.open},true);
 
 /* ---------- App-Start ---------- */
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;if(route==="profil")render()});

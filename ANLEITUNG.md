@@ -68,12 +68,13 @@ Danach brauchst du die Webseite nicht mehr. Die App startet vom Icon und läuft 
 - Reiter *Einkauf*: Laden, Budget, Personen, Kochtage und Vorlieben wählen, dann *Woche planen*.
 - Die Preise sind **Schätzungen** (Ende 2026), abgeglichen mit [Open Prices](https://prices.openfoodfacts.org)
   (ODbL). Eigene Preise merkt sich die App je Laden: in der Liste auf den Preis tippen.
+- Der Wochenplan steht auch unter *Ernährung*. Abhaken trägt eine Portion ein, Haken weg entfernt sie wieder.
 - 179 Gerichte sind dabei. Weitere Gerichte, Zutaten und Grundpreise kommen in `shop.js`.
 
 ## Updates
 
 Wenn du etwas an den Dateien änderst:
-1. In `sw.js` die Zeile `const VERSION = "repwerk-v10";` hochzählen (v11, v12 …).
+1. In `sw.js` die Zeile `const VERSION = "repwerk-v11";` hochzählen (v12, v13 …).
 2. Den Ordner neu hochladen (Netlify: erneut draufziehen; GitHub: Dateien ersetzen).
 3. Auf dem Handy erscheint beim nächsten Öffnen **„Neue Version verfügbar“**. Die Daten bleiben
    dabei erhalten.
