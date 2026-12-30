@@ -6,6 +6,8 @@ const IC={
   heute:'<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   training:'<path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/>',
   plan:'<rect x="4" y="4.5" width="16" height="16" rx="2"/><path d="M8 2.5v4M16 2.5v4M4 10h16M8 14h3M8 17h6"/>',
+  einkauf:'<path d="M3 4h2.5l2.2 11h10l2-8H6.5"/><circle cx="9.5" cy="19.5" r="1.5"/><circle cx="16.5" cy="19.5" r="1.5"/>',
+  swap:'<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
   ernaehrung:'<path d="M7 3v8a2 2 0 0 0 2 2v8M11 3v8a2 2 0 0 1-2 2M17 21V3c-2 1-3.5 3.5-3.5 7s1.5 4 3.5 4"/>',
   fortschritt:'<path d="M3 20h18"/><path d="m4 15 5-5 4 4 7-8"/><path d="M15 6h5v5"/>',
   koerper:'<path d="M5 7h14l-1.5 13h-11z"/><path d="M9.5 11.5a2.5 2.5 0 0 1 5 0"/><path d="m12 11.5 1-1.5"/>',
@@ -37,7 +39,7 @@ const IC={
 const icon=(n,cls="")=>`<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]||""}</svg>`;
 
 /* ---------- Konstanten ---------- */
-const ROUTES=[["heute","Heute"],["training","Training"],["plan","Plan"],["ernaehrung","Ernährung"],["fortschritt","Fortschritt"],["koerper","Körper"],["tools","Tools"],["profil","Profil"]];
+const ROUTES=[["heute","Heute"],["training","Training"],["plan","Plan"],["ernaehrung","Ernährung"],["einkauf","Einkauf"],["fortschritt","Fortschritt"],["koerper","Körper"],["tools","Tools"],["profil","Profil"]];
 const ALIAS={essen:"ernaehrung",mehr:"heute"};
 const WD=["So","Mo","Di","Mi","Do","Fr","Sa"];
 const WD_LONG=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
@@ -149,6 +151,7 @@ function defaults(key){
   if(key==="body")return{weights:[],measures:[]};
   if(key==="foods")return{custom:[],dishes:starterDishes()};
   if(key==="badges")return{seen:[]};
+  if(key==="shop")return{store:"lidl",people:1,budget:40,days:[1,2,3,4,5],want:[],dev:["herd","ofen"],no:[],noText:"",plan:null,planKey:"",prices:{},have:{},cart:{}};
   if(key.startsWith("w-"))return{items:[]};
   if(key.startsWith("f-"))return{items:[],water:0};
   return{};
@@ -375,7 +378,7 @@ const isStandalone=()=>matchMedia("(display-mode: standalone)").matches||navigat
 const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 
 /* ---------- Ansichten ---------- */
-function hasData(){return Object.keys(docs).some(k=>docs[k]&&k!=="badges")}
+function hasData(){return Object.keys(docs).some(k=>docs[k]&&k!=="badges"&&k!=="shop")}
 function head(ic,label,title,right=""){return`<div class="view-head"><div><div class="label">${icon(ic)}${label}</div><h2>${title}</h2></div>${right}</div>`}
 function cardHead(ic,title,right="",tone=""){return`<div class="card-head"><div class="card-title"><span class="chip-ic ${tone}">${icon(ic)}</span><h3>${title}</h3></div>${right}</div>`}
 
@@ -625,6 +628,94 @@ function viewProfile(){
   </div>`;
 }
 
+/* ---------- Einkaufsplaner (Daten und Planung in shop.js) ---------- */
+const WANTS=[["protein","Viel Eiweiß"],["sweet","Süß & gesund"],["fast","Schnell (bis 20 Min.)"],["veg","Vegetarisch"],["vegan","Vegan"]];
+const WEEK=[1,2,3,4,5,6,0];
+let shopSetup=false;
+const euro=x=>Number(x).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
+function shopState(){const s=get("shop");if(!STORES[s.store])s.store="lidl";s.people=clamp(Math.round(+s.people)||1,1,12);s.budget=clamp(+s.budget||0,1,2000);s.days=WEEK.filter(d=>s.days.includes(d));if(s.plan)s.plan=s.plan.filter(x=>RECIPE[x.id]);if(s.plan&&!s.plan.length)s.plan=null;return s}
+const ownPrice=(s,k)=>{const v=s.prices[s.store]?.[k];return v>=0?+v:null};
+const priceFn=s=>k=>ownPrice(s,k)??Math.round(INGR[k][4]*STORES[s.store][1]*100)/100;
+const haveFn=s=>k=>s.have[k]??INGR[k][6].includes("p");
+const shopKey=s=>JSON.stringify([s.days,s.want,s.dev,s.no,s.noText]);
+const planTotal=(s,ids=s.plan.map(x=>x.id))=>Planner.total(ids,s.people,priceFn(s),haveFn(s));
+const amount=(k,a)=>INGR[k][3]==="Stk"?`${nf(Math.ceil(a*4-1e-6)/4,2)} Stk`:`${nf(a,0)} ${INGR[k][3]}`;
+const packText=(k,n)=>INGR[k][2]===1?`${n} Stk`:`${n} × ${nf(INGR[k][2],0)} ${INGR[k][3]}`;
+const recipeTags=r=>[r.nut.p>=(r.sweet?35:40)?"viel Eiweiß":"",r.sweet?"süß & gesund":"",r.vegan?"vegan":r.veg?"vegetarisch":""].filter(Boolean).map(t=>`<span class="mg">${t}</span>`).join("");
+const recipeMeta=(r,s)=>`${r.min} Min. · ${nf(r.nut.kcal,0)} kcal · ${nf(r.nut.p,0)} g Eiweiß · ca. ${euro(Planner.share(r.id,priceFn(s)))} p. P.`;
+
+function shopForm(s){
+  const chips=(k,list,cur)=>list.map(([v,l])=>{const on=Array.isArray(cur)?cur.includes(v):cur===v;return`<button class="chip ${on?"on":""}" data-a="shop-set" data-k="${k}" data-v="${esc(v)}" aria-pressed="${on}">${esc(l)}</button>`}).join("");
+  const lab=t=>`<div class="label" style="margin:16px 0 8px">${t}</div>`;
+  return`${lab("Wo kaufst du ein?")}<div class="chips" role="group" aria-label="Laden">${chips("store",Object.entries(STORES).map(([k,v])=>[k,v[0]]),s.store)}</div>
+   <div class="fields" style="grid-template-columns:1fr 1fr;margin-top:16px"><label class="f">Budget pro Woche (€)<input inputmode="decimal" data-c="shop" data-k="budget" value="${String(s.budget).replace(".",",")}"></label>
+    <div class="f-like"><span>Kochen für</span><div class="stepper"><button class="icon" data-a="shop-people" data-n="-1" aria-label="Eine Person weniger" ${s.people<=1?"disabled":""}>−</button><b class="num" aria-live="polite">${s.people}</b><button class="icon" data-a="shop-people" data-n="1" aria-label="Eine Person mehr" ${s.people>=12?"disabled":""}>+</button></div></div></div>
+   ${lab("An welchen Tagen kochst du?")}<div class="days7" role="group" aria-label="Kochtage">${WEEK.map(d=>`<button class="chip ${s.days.includes(d)?"on":""}" data-a="shop-set" data-k="days" data-v="${d}" aria-pressed="${s.days.includes(d)}" aria-label="${WD_LONG[d]}">${WD[d]}</button>`).join("")}</div>
+   ${lab("Was ist dir wichtig?")}<div class="chips">${chips("want",WANTS,s.want)}</div>
+   ${lab("Was steht in deiner Küche?")}<div class="chips">${chips("dev",Object.entries(DEVICES),s.dev)}</div>
+   ${lab("Was magst du nicht?")}<div class="chips">${chips("no",DISLIKES.map(x=>[x,x]),s.no)}</div>
+   <label class="f" style="margin-top:10px">Noch etwas? (mit Komma trennen)<input data-c="shop" data-k="noText" value="${esc(s.noText)}" maxlength="120" placeholder="z. B. Gurke, Curry"></label>
+   <p class="muted small" style="margin:8px 0 16px">Kein Allergie-Filter: Bei Allergien prüfe immer die Packung.</p>
+   <button class="primary wide" data-a="shop-plan">${icon("zap")}${s.plan?"Neu planen":"Woche planen"}</button>`;
+}
+function viewShop(){
+  const s=shopState();
+  let html=head("einkauf","Einkaufsplaner",s.plan?"Deine Woche":"Woche planen")+`<div class="grid">`;
+  if(!s.plan)return html+`<div class="card span">${cardHead("einkauf","Dein Einkauf")}${shopForm(s)}</div></div>`;
+  const price=priceFn(s),have=haveFn(s),total=planTotal(s),left=s.budget-total,por=s.plan.length*s.people;
+  const stale=s.planKey!==shopKey(s);
+  html+=`<div class="card">${cardHead("target","Budget",`<span class="muted small">${esc(STORES[s.store][0])}</span>`)}
+   <div class="row between" style="align-items:flex-end;margin-bottom:10px"><span class="big">${euro(total)}</span><span class="muted">von ${euro(s.budget)}</span></div>${bar(total/s.budget*100,left<-.004?"over":"good")}
+   <p class="small" style="margin:10px 0 0">${left<-.004?`<b style="color:var(--danger)">${euro(-left)} über deinem Budget.</b> Tausche ein teures Gericht oder nimm weniger Kochtage.`:`Noch ${euro(left)} übrig.`} Das sind ${euro(total/por)} pro Portion.</p>
+   <p class="muted small" style="margin:8px 0 0">Geschätzte Preise für ganze Packungen. Reste bleiben dir für später. Tippe in der Liste auf einen Preis, um den echten einzutragen.</p></div>`;
+  html+=`<div class="card">${cardHead("calendar","Wochenplan",`<button class="ghost sm" data-a="shop-plan">Neu mischen</button>`)}${stale?`<p class="small" style="margin:0 0 8px;color:var(--primary-text)" role="status"><b>Du hast deine Kriterien geändert.</b> Tippe auf „Neu mischen“, damit sie gelten.</p>`:""}
+   <ul class="list">${s.plan.map((x,i)=>{const r=RECIPE[x.id];return`<li><span class="wd">${WD[x.wd]}</span><button class="food-row grow" data-a="shop-recipe" data-i="${i}"><b>${esc(r.name)}</b><span class="muted small">${recipeMeta(r,s)}</span><span class="row" style="gap:4px">${recipeTags(r)}</span></button><button class="icon" data-a="shop-swap" data-i="${i}" aria-label="${esc(r.name)} tauschen">${icon("swap")}</button></li>`}).join("")}</ul></div>`;
+  const m=Planner.need(s.plan.map(x=>x.id),s.people),keys=Object.keys(m),buy=keys.filter(k=>!have(k)),home=keys.filter(have);
+  const cats=[...new Set(Object.values(INGR).map(i=>i[1]))],inCart=buy.filter(k=>s.cart[k]).length;
+  html+=`<div class="card">${cardHead("einkauf","Einkaufsliste",`<span class="muted small">${inCart} von ${buy.length} im Wagen</span>`)}`;
+  for(const c of cats){const ks=buy.filter(k=>INGR[k][1]===c);if(!ks.length)continue;
+    html+=`<div class="label" style="margin:12px 0 2px">${esc(c)}</div><ul class="list shop-list">${ks.map(k=>{const n=Planner.packs(k,m[k]),on=!!s.cart[k],own=ownPrice(s,k)!=null;return`<li class="${on?"in":""}"><button class="food-row grow shop-tick" data-a="shop-cart" data-k="${k}" aria-pressed="${on}"><span class="tick">${on?icon("check"):""}</span><span><b>${esc(INGR[k][0])}</b><br><span class="muted small">${packText(k,n)}${INGR[k][2]===1?"":` · brauchst ${amount(k,m[k])}`}</span></span></button><button class="ghost sm price" data-a="shop-price" data-k="${k}" aria-label="${esc(INGR[k][0])}: ${euro(n*price(k))}, Preis ändern">${own?"":"ca. "}${euro(n*price(k))}</button></li>`}).join("")}</ul>`}
+  if(!buy.length)html+=`<div class="empty">Du hast alles daheim.</div>`;
+  if(home.length)html+=`<div class="label" style="margin:16px 0 8px">Hast du wahrscheinlich daheim</div><div class="chips">${home.map(k=>`<button class="chip" data-a="shop-have" data-k="${k}" data-v="0" aria-label="${esc(INGR[k][0])} auf die Einkaufsliste">${icon("plus")}${esc(INGR[k][0])}</button>`).join("")}</div><p class="muted small" style="margin:8px 0 0">Fehlt etwas davon? Antippen setzt es auf die Liste.</p>`;
+  html+=`<div class="stack" style="gap:8px;margin-top:16px"><button class="wide" data-a="shop-share">${icon("upload")}Liste teilen</button><button class="ghost wide" data-a="shop-reset" data-confirm="Haken und „daheim“ zurücksetzen?">Liste zurücksetzen</button></div></div>`;
+  html+=`<details class="card" id="shop-setup" ${shopSetup?"open":""}><summary class="card-title" style="cursor:pointer;min-height:44px"><span class="chip-ic">${icon("tools")}</span><h3>Kriterien ändern</h3></summary>${shopForm(s)}</details>`;
+  return html+`</div>`;
+}
+function shopPlan(){
+  const s=shopState();
+  if(!s.days.length){toast("Wähle mindestens einen Kochtag.");return}
+  const ids=Planner.plan(s,priceFn(s),haveFn(s));
+  if(!ids){toast("Dafür habe ich kein passendes Gericht. Nimm ein Kriterium heraus.");return}
+  const first=!s.plan;shopSetup=false;buzz(20);
+  update("shop",d=>{d.plan=ids.map((id,i)=>({wd:s.days[i],id}));d.planKey=shopKey(s);d.cart={}});if(first||scrollY>300)scrollTo(0,0);
+  const t=planTotal(shopState(),ids),dup=new Set(ids).size<ids.length;
+  if(t>s.budget+.004)toast(`Das Günstigste, was ich gefunden habe, kostet etwa ${euro(t)}.`);
+  else toast(dup?"Plan steht. Wenig Auswahl, deshalb kommt manches doppelt vor.":"Dein Wochenplan steht.");
+}
+function openRecipe(i){
+  const s=shopState(),x=s.plan[i],r=RECIPE[x.id];
+  openSheet(`${sheetHead(r.name)}<p class="muted small" style="margin:0 0 8px">${WD_LONG[x.wd]} · ${recipeMeta(r,s)}</p><div class="row" style="gap:4px">${recipeTags(r)}</div>
+   <div class="label" style="margin:16px 0 4px">Zutaten für ${s.people} ${s.people===1?"Person":"Personen"}</div><p style="margin:0">${r.ing.map(([k,a])=>INGR[k][6].includes("p")?esc(INGR[k][0]):`${amount(k,a*s.people)} ${esc(INGR[k][0])}`).join(", ")}</p>
+   <div class="label" style="margin:16px 0 4px">So geht's</div><ol class="steps">${r.steps.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>
+   <div class="stack" style="gap:8px"><button class="primary wide" data-a="shop-eat" data-id="${r.id}">${icon("check")}Eine Portion als gegessen eintragen</button><button class="wide" data-a="shop-swap" data-i="${i}">${icon("swap")}Anderes Gericht</button></div>`);
+}
+function openSwap(i){
+  const s=shopState(),ids=s.plan.map(x=>x.id),now=planTotal(s),cur=RECIPE[ids[i]];
+  const l=Planner.allowed(s).filter(r=>!ids.includes(r.id)&&(!r.sweet||s.want.includes("sweet"))).map(r=>{const n=ids.slice();n[i]=r.id;return{r,t:planTotal(s,n)}}).sort((a,b)=>a.t-b.t);
+  openSheet(`${sheetHead("Gericht tauschen")}<p class="muted small" style="margin:0 0 8px">Statt „${esc(cur.name)}“. Rechts siehst du, wie sich dein Einkauf ändert.</p>${l.length?`${l.length>8?`<label class="f" style="margin-bottom:8px">Gericht oder Zutat suchen<input type="search" data-i="swapq" placeholder="z. B. Nudeln" autocomplete="off" enterkeyhint="search"></label>`:""}<p class="empty" id="swap-none" hidden>Kein passendes Gericht gefunden.</p><ul class="list swap-list">${l.map(({r,t})=>{const d=t-now;return`<li data-q="${esc(Planner.fold([r.name,...r.ing.map(([k])=>INGR[k][0])].join(" ")))}"><button class="food-row grow" data-a="shop-take" data-i="${i}" data-id="${r.id}"><b>${esc(r.name)}</b><span class="muted small">${r.min} Min. · ${nf(r.nut.kcal,0)} kcal · ${nf(r.nut.p,0)} g Eiweiß</span></button><span class="num" style="color:${t>s.budget+.004?"var(--danger)":"var(--success-text)"}">${Math.abs(d)<.005?"±0 €":(d>0?"+":"−")+euro(Math.abs(d))}</span></li>`}).join("")}</ul>`:`<div class="empty">Mit deinen Kriterien gibt es kein weiteres Gericht.</div>`}`);
+}
+function openPrice(k){
+  const s=shopState(),I=INGR[k],own=ownPrice(s,k);
+  openSheet(`${sheetHead(I[0])}<form data-f="shop-price" data-k="${k}" class="stack" style="gap:12px" autocomplete="off"><label class="f">Preis für ${I[2]===1?"1 Stück":`${nf(I[2],0)} ${I[3]}`} bei ${esc(STORES[s.store][0])} (€)<input id="sp-v" inputmode="decimal" value="${priceFn(s)(k).toFixed(2).replace(".",",")}"></label>
+   <p class="muted small" style="margin:0">${own!=null?"Das ist dein eigener Preis.":"Das ist ein Schätzpreis."} Andere Packungsgröße? Rechne den Preis auf diese Menge um.</p>
+   <button class="primary wide">Preis merken</button>${own!=null?`<button type="button" class="ghost wide" data-a="shop-unprice" data-k="${k}">Wieder Schätzpreis nehmen</button>`:""}
+   <button type="button" class="wide" data-a="shop-have" data-k="${k}" data-v="1">Hab ich schon daheim</button></form>`);
+}
+function shopText(){
+  const s=shopState(),m=Planner.need(s.plan.map(x=>x.id),s.people),have=haveFn(s),p=priceFn(s),buy=Object.keys(m).filter(k=>!have(k));
+  return`Einkaufsliste (${STORES[s.store][0]}, ca. ${euro(planTotal(s))})\n`+[...new Set(Object.values(INGR).map(i=>i[1]))].map(c=>{const ks=buy.filter(k=>INGR[k][1]===c);return ks.length?`\n${c}\n`+ks.map(k=>`- ${INGR[k][0]}: ${packText(k,Planner.packs(k,m[k]))}`).join("\n")+"\n":""}).join("");
+}
+
 /* ---------- Render ---------- */
 function render(){
   pendingRender=false;
@@ -632,7 +723,7 @@ function render(){
   $("#tabs").innerHTML=ROUTES.map(([k,l])=>`<a href="#${k}" ${k===route?'aria-current="page"':""}>${icon(k)}<span>${l}</span>${k==="training"&&active?'<span class="live" aria-label="Training läuft"></span>':""}</a>`).join("");
   const s=hasData()?stats():null;
   $("#brand-stat").innerHTML=s&&s.weekStreak?`<span class="pill accent" title="Wochen-Serie">${icon("flame")}${s.weekStreak}</span>`:"";
-  const v={heute:viewHeute,training:viewTraining,plan:viewPlan,ernaehrung:viewFood,fortschritt:viewProgress,koerper:viewBody,tools:viewTools,profil:viewProfile}[route];
+  const v={heute:viewHeute,training:viewTraining,plan:viewPlan,ernaehrung:viewFood,einkauf:viewShop,fortschritt:viewProgress,koerper:viewBody,tools:viewTools,profil:viewProfile}[route];
   const m=$("#main");const sy=scrollY;chartN=0;for(const k in CH)delete CH[k];m.innerHTML=v();
   if(prev!==route){m.classList.remove("enter");void m.offsetWidth;m.classList.add("enter");const a=document.querySelector('#tabs a[aria-current]');a&&a.scrollIntoView({inline:"nearest",block:"nearest"})}else scrollTo(0,sy);
   renderRest();
@@ -710,7 +801,7 @@ function importBackup(file){
   const rd=new FileReader();rd.onload=()=>{let obj;try{obj=JSON.parse(rd.result)}catch(e){toast("Die Datei ist kein gültiges Backup.");return}
     if(!obj||!["repwerk","satzbuch"].includes(obj.app)||typeof obj.data!=="object"){toast("Diese Datei stammt nicht aus Repwerk.");return}
     for(const k of Object.keys(docs))put(k,null);
-    for(const k in obj.data)if(/^(profile|plan|body|foods|badges|w-\d{4}-\d{2}|f-\d{4}-\d{2}-\d{2})$/.test(k))put(k,obj.data[k]);
+    for(const k in obj.data)if(/^(profile|plan|body|foods|badges|shop|w-\d{4}-\d{2}|f-\d{4}-\d{2}-\d{2})$/.test(k))put(k,obj.data[k]);
     if(!docs.badges)put("badges",{seen:badgeState().filter(b=>b.won).map(b=>b.id)});
     render();toast("Backup geladen.")};
   rd.readAsText(file);
@@ -756,6 +847,22 @@ const actions={
   "scan-torch":el=>toggleTorch(el),
   "scan-photo":()=>{stopScan();$("#scan-box").hidden=true;scanMsg("Wähle ein Foto, auf dem der Barcode gut zu sehen ist.");$("#scan-file").click()},
   "sheet-close":()=>closeSheet(),
+  "shop-set":el=>{const k=el.dataset.k;let v=el.dataset.v;if(k==="days")v=+v;buzz(8);
+    update("shop",d=>{if(k==="store"){d.store=v;return}const on=d[k].includes(v);d[k]=on?d[k].filter(x=>x!==v):[...d[k],v]});
+    document.querySelector(`[data-a="shop-set"][data-k="${k}"][data-v="${CSS.escape(String(v))}"]`)?.focus({preventScroll:true})},
+  "shop-people":el=>{update("shop",d=>{d.people=clamp((+d.people||1)+(+el.dataset.n),1,12)})},
+  "shop-plan":()=>shopPlan(),
+  "shop-recipe":el=>openRecipe(+el.dataset.i),
+  "shop-swap":el=>openSwap(+el.dataset.i),
+  "shop-take":el=>{closeSheet();update("shop",d=>{d.plan[+el.dataset.i].id=el.dataset.id});toast(RECIPE[el.dataset.id].name+" ist jetzt im Plan.")},
+  "shop-cart":el=>{buzz(10);const k=el.dataset.k;update("shop",d=>{if(d.cart[k])delete d.cart[k];else d.cart[k]=true});document.querySelector(`[data-a="shop-cart"][data-k="${k}"]`)?.focus({preventScroll:true})},
+  "shop-price":el=>openPrice(el.dataset.k),
+  "shop-unprice":el=>{closeSheet();update("shop",d=>{if(d.prices[d.store])delete d.prices[d.store][el.dataset.k]})},
+  "shop-have":el=>{closeSheet();update("shop",d=>{d.have[el.dataset.k]=el.dataset.v==="1";delete d.cart[el.dataset.k]});toast(INGR[el.dataset.k][0]+(el.dataset.v==="1"?" hast du daheim.":" steht auf der Liste."))},
+  "shop-reset":()=>{update("shop",d=>{d.cart={};d.have={}});toast("Liste zurückgesetzt.")},
+  "shop-eat":el=>{const r=RECIPE[el.dataset.id],n=r.nut,q=100/n.g;closeSheet();foodDate=iso();addFood([r.name,n.kcal*q,n.p*q,n.c*q,n.f*q,Math.round(n.g),"Portion","Einkauf",""],Math.round(n.g),defaultMeal())},
+  "shop-share":async()=>{const text=shopText();try{if(navigator.share){await navigator.share({title:"Einkaufsliste",text});return}}catch(e){if(e.name==="AbortError")return}
+    try{await navigator.clipboard.writeText(text);toast("Liste kopiert.")}catch(e){toast("Teilen klappt in diesem Browser nicht.")}},
   "bw-del":el=>update("body",b=>{b.weights=b.weights.filter(w=>w.date!==el.dataset.d)}),
   "m-del":el=>update("body",b=>{b.measures=b.measures.filter(m=>m.id!==el.dataset.id)}),
   libcat:el=>{libCat=el.dataset.c2;document.querySelectorAll('[data-a="libcat"]').forEach(b=>{const on=b.dataset.c2===libCat;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});$("#lib-list").innerHTML=libList()},
@@ -786,6 +893,7 @@ document.addEventListener("keydown",e=>{
   if(e.key!=="Escape")return;if(!$("#celebrate").hidden)$("#celebrate").hidden=true;else if(!$("#sheet").hidden)closeSheet()});
 
 const changes={
+  shop:el=>{const k=el.dataset.k;if(k==="budget"){const v=num(el.value);if(!(v>=1&&v<=2000)){toast("Gib ein Budget zwischen 1 und 2000 € ein.");el.value=String(shopState().budget).replace(".",",");return}update("shop",d=>{d.budget=Math.round(v*100)/100},false)}else update("shop",d=>{d.noText=el.value.trim()},false)},
   set:el=>{const s=active?.exercises[+el.dataset.ex]?.sets[+el.dataset.set];if(s){s[el.dataset.k]=el.value.trim();saveActive()}},
   notes:el=>{if(active){active.notes=el.value;saveActive()}},
   weekly:el=>update("plan",p=>{p.weekly=+el.value}),
@@ -805,6 +913,7 @@ document.addEventListener("change",e=>{
   const el=e.target.closest("[data-c]");if(!el)return;changes[el.dataset.c]?.(el,e);if(!["set","notes"].includes(el.dataset.c))requestRender()});
 document.addEventListener("input",e=>{const el=e.target;
   if(el.dataset.i==="libq"){libQ=el.value;$("#lib-list").innerHTML=libList();return}
+  if(el.dataset.i==="swapq"){const w=Planner.fold(el.value).split(/\s+/);let n=0;for(const li of document.querySelectorAll("#sheet .swap-list li")){const ok=w.every(x=>li.dataset.q.includes(x));li.style.display=ok?"":"none";n+=ok}$("#swap-none").hidden=n>0;return}
   if(el.dataset.i==="orm")$("#orm-out").innerHTML=ormOut(num($("#orm-w").value),Math.round(num($("#orm-r").value)||0));
   if(el.dataset.i==="plates")$("#pl-out").innerHTML=platesOut(num($("#pl-t").value),num($("#pl-b").value));
   if(el.dataset.i==="foodq"){foodQ=el.value;const l=$("#food-db");l.innerHTML=foodList();l.scrollTop=0;return}
@@ -820,6 +929,8 @@ const forms={
   "ex-add":()=>{const n=$("#new-ex").value.trim();if(!n)return;syncSessionInputs();active.exercises.push(mkEx(n,null));saveActive();render()},
   "food-sheet":()=>{const{f,save}=sheetFood,g=num($("#s-g").value);if(!g||g<=0||g>5000){toast("Gib eine Menge zwischen 1 und 5000 ein.");return}
     const meal=$("#s-meal").value;if(save)saveCustom({...save,por:g});closeSheet();addFood(f,g,meal)},
+  "shop-price":e=>{const k=e.target.closest("[data-k]").dataset.k,v=num($("#sp-v").value);if(!(v>=0&&v<=200)){toast("Gib einen Preis zwischen 0 und 200 € ein.");return}
+    closeSheet();update("shop",d=>{(d.prices[d.store]=d.prices[d.store]||{})[k]=Math.round(v*100)/100});toast("Preis gemerkt.")},
   dish:e=>{
     const name=$("#d-name").value.trim(),serv=num($("#d-serv").value)||1;
     if(!dish.items.length){toast("Füge mindestens eine Zutat hinzu.");return}
@@ -992,6 +1103,8 @@ async function lookup(raw){
   openFood([name,k,pr,c,f,por,"Portion","Eigene",code],{name,kcal:k,p:pr,c,f,por,code});
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&scan)closeSheet()});
+
+document.addEventListener("toggle",e=>{if(e.target.id==="shop-setup")shopSetup=e.target.open},true);
 
 /* ---------- App-Start ---------- */
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;if(route==="profil")render()});

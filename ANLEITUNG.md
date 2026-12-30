@@ -12,6 +12,7 @@ Daten **nur auf deinem Handy**. Es gibt kein Konto, keine Cloud und keine Abhän
 | `app.js`, `app.css` | Programmlogik und Design |
 | `foods.js` | Liste der Lebensmittel und Mahlzeiten (Durchschnittswerte) |
 | `barcode.js` | Barcode-Leser |
+| `shop.js` | Einkaufsplaner: Zutaten, Schätzpreise, Läden und Gerichte |
 | `manifest.webmanifest` | Name, Icon und Farben für den Startbildschirm |
 | `sw.js` | Service Worker: macht die App offline-fähig |
 | `icons/` | App-Icons |
@@ -62,10 +63,17 @@ Danach brauchst du die Webseite nicht mehr. Die App startet vom Icon und läuft 
   Kamerabild bleibt auf dem Gerät. Die Produktdaten stehen unter der Open Database License (ODbL).
 - Eingetragene Produkte merkt sich die App unter „Eigene“. Beim nächsten Scan geht das auch offline.
 
+## Einkaufsplaner
+
+- Reiter *Einkauf*: Laden, Budget, Personen, Kochtage und Vorlieben wählen, dann *Woche planen*.
+- Die Preise sind **Schätzungen** (Ende 2026), abgeglichen mit [Open Prices](https://prices.openfoodfacts.org)
+  (ODbL). Eigene Preise merkt sich die App je Laden: in der Liste auf den Preis tippen.
+- 179 Gerichte sind dabei. Weitere Gerichte, Zutaten und Grundpreise kommen in `shop.js`.
+
 ## Updates
 
 Wenn du etwas an den Dateien änderst:
-1. In `sw.js` die Zeile `const VERSION = "repwerk-v9";` hochzählen (v10, v11 …).
+1. In `sw.js` die Zeile `const VERSION = "repwerk-v10";` hochzählen (v11, v12 …).
 2. Den Ordner neu hochladen (Netlify: erneut draufziehen; GitHub: Dateien ersetzen).
 3. Auf dem Handy erscheint beim nächsten Öffnen **„Neue Version verfügbar“**. Die Daten bleiben
    dabei erhalten.

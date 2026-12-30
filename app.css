@@ -286,6 +286,28 @@ details.wk summary{cursor:pointer;display:flex;justify-content:space-between;gap
 details.wk summary::-webkit-details-marker{display:none}
 .update{margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 
+/* Einkaufsplaner */
+.f-like{display:flex;flex-direction:column;gap:6px;font-size:.8rem;color:var(--muted);font-weight:600}
+.stepper{display:flex;align-items:center;justify-content:space-between;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-sm)}
+.stepper button{border:0;background:transparent;font-size:1.3rem}
+.stepper b{font-size:1.3rem;color:var(--fg)}
+.days7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.days7 .chip{padding:0;border-radius:var(--r-sm)}
+.wd{font-family:var(--display);font-weight:700;font-size:1.1rem;color:var(--primary-text);width:26px;flex:none}
+.chips .ic{width:16px;height:16px}
+.shop-list .shop-tick{flex-direction:row;justify-content:flex-start;align-items:center;gap:12px;line-height:1.35}
+.tick{width:26px;height:26px;border-radius:8px;border:2px solid var(--line-strong);display:grid;place-items:center;flex:none}
+.shop-list .in .tick{background:var(--success);border-color:var(--success);color:#0F172A}
+.shop-list .in b{text-decoration:line-through}
+.shop-list .in .shop-tick{opacity:.65}
+.shop-list li{padding:4px 0}
+.price{padding:0 4px;white-space:nowrap}
+#shop-setup summary{list-style:none}
+#shop-setup summary::-webkit-details-marker{display:none}
+.steps{margin:0 0 16px;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+#sheet .swap-list{margin:0;gap:6px}
+#sheet .swap-list li{padding:4px 12px}
+
 /* Eingabe-Blatt und Scanner */
 #sheet .card{text-align:left;max-width:440px;padding:18px}
 #sheet:focus{outline:none}
